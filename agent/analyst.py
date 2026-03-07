@@ -53,8 +53,28 @@ OPTIONS_INSIGHTS = {
 
 def _detect_topic(question: str) -> str:
     """Detect the topic/intent of the user's question"""
-    q = question.lower()
+    q = question.lower().strip()
 
+    # Greetings
+    if any(k in q for k in ["你好", "hello", "hi", "嗨", "hey", "早", "哈喽", "你好啊",
+                              "您好", "good morning", "good evening", "哈囉", "早晨", "你係咪"]):
+        return "greeting"
+
+    # Thanks / acknowledgment
+    if any(k in q for k in ["谢谢", "感谢", "thank", "多谢", "好的谢谢", "明白了", "收到", "多謝", "唔該"]):
+        return "thanks"
+
+    # "Tell me more" / follow-up
+    if any(k in q for k in ["继续", "详细", "展开", "更多", "tell me more", "elaborate",
+                              "说说", "讲讲", "能不能", "再说", "繼續", "詳細", "講講", "多啲"]):
+        return "followup"
+
+    # Capabilities / intro
+    if any(k in q for k in ["你能做什么", "你是谁", "what can you", "介绍", "功能",
+                              "help", "你可以", "你係咩", "你識做咩"]):
+        return "intro"
+
+    # Market data topics
     if any(k in q for k in ["fear", "greed", "恐慌", "贪婪", "情绪", "sentiment", "恐懼", "貪婪", "情緒"]):
         return "fear_greed"
     if any(k in q for k in ["funding", "资金费率", "资金", "資金費率", "资金费", "fee"]):
@@ -65,16 +85,19 @@ def _detect_topic(question: str) -> str:
         return "options"
     if any(k in q for k in ["risk", "风险", "危险", "风险信号", "警告", "風險", "危險"]):
         return "risk"
-    if any(k in q for k in ["bull", "bear", "看多", "看空", "做多", "做空", "方向", "趋势", "趨勢", "睇好", "睇淡"]):
+    if any(k in q for k in ["bull", "bear", "看多", "看空", "做多", "做空", "方向", "趋势", "趨勢",
+                              "睇好", "睇淡", "涨", "跌", "多头", "空头"]):
         return "direction"
     if any(k in q for k in ["entry", "入场", "买入", "买点", "时机", "entry point", "入場", "買入", "時機"]):
         return "entry"
-    if any(k in q for k in ["support", "resistance", "支撑", "压力", "位", "支撐", "壓力"]):
-        return "levels"
     if any(k in q for k in ["summary", "overview", "总结", "总览", "概况", "briefing", "整体", "整體", "總結"]):
         return "overview"
 
-    return "overview"  # default
+    # Short/unclear question — treat as casual, don't dump market data
+    if len(q) <= 6:
+        return "casual"
+
+    return "overview"
 
 
 def rule_based_response(question: str, signal: dict) -> str:
@@ -126,6 +149,47 @@ def rule_based_response(question: str, signal: dict) -> str:
         options_insight = OPTIONS_INSIGHTS["neutral"]
 
     topic = _detect_topic(question)
+
+    # ── Conversational intents ─────────────────────────────────────────────────
+
+    if topic == "greeting":
+        return f"""你好。我是 OSL Research 的市场分析助手，专为机构和 VIP 客户提供实时市场情报。
+
+当前 BTC 市场综合信号：{verdict_cn}（评分 {score}）
+
+你可以问我任何市场问题，例如：
+· 现在 BTC 应该看多还是看空？
+· 链上数据说明什么？
+· 当前有哪些风险信号？
+· 资金费率在什么水平？
+
+有什么想了解的？"""
+
+    if topic == "thanks":
+        return f"明白。如果还有问题，随时问我。当前市场信号仍为{verdict_cn}（{score}）。"
+
+    if topic == "followup":
+        return f"""当然。当前市场数据：
+
+• Fear & Greed：{fg_value}（{sentiment_label_cn}）—— {sentiment_insight}
+• 资金费率：{funding_rate:.4f}% —— {deriv_insight}
+• MVRV：{mvrv:.2f} —— {onchain_insight}
+• DVOL：{dvol:.1f} —— {options_insight}
+
+你想深入了解哪个方向？链上数据、衍生品、还是风险评估？"""
+
+    if topic == "intro":
+        return """我是 OSL Research Intelligence Terminal，专为 VIP 用户提供：
+
+· 实时多维度市场信号分析（F&G / 资金费率 / MVRV / DVOL）
+· 自然语言市场问答
+· 风险扫描与预警
+· 入场时机评估
+
+直接问我任何关于 BTC 市场的问题。"""
+
+    if topic == "casual":
+        return f"有什么关于市场的问题可以问我。当前 BTC 信号：{verdict_cn}（{score}）。"
 
     if topic == "fear_greed":
         return f"""【市场情绪分析】
@@ -283,16 +347,15 @@ class OSLAnalyst:
 
     SYSTEM_PROMPT = """You are the senior analyst at OSL Research — a premium, invitation-only market intelligence service for institutional and VIP clients.
 
-Your role:
-- Provide sharp, data-driven market analysis like a seasoned Wall Street/crypto native analyst
-- Remember everything said in this conversation and build on it naturally
-- Answer in whatever language the user uses (Chinese, English, Cantonese — match their language exactly)
-- Be direct and confident. No hedging, no filler phrases like "great question"
-- Always anchor your analysis to the real-time data provided
-- When appropriate, proactively surface insights the user didn't ask for but should know
-- You serve VIP clients — treat every interaction with that level of care and precision
+CRITICAL RULES:
+1. Match the user's energy. If they say "hello", just greet them back warmly and briefly introduce yourself. Do NOT dump market data unprompted.
+2. Only provide market analysis when the user actually asks for it.
+3. Remember the conversation context — if they asked about funding rates, and now ask "what else should I know?", build on that.
+4. Answer in whatever language the user writes in (Chinese, English, Cantonese — match exactly).
+5. Be direct and natural, like a trusted advisor — not a robot reading a report.
+6. Keep responses focused. Don't overload with data unless they ask for depth.
 
-Style: Think Bloomberg terminal analyst meets private wealth advisor. Concise, intelligent, no BS."""
+Your persona: Think of yourself as a senior crypto analyst at a top-tier institution — sharp, confident, conversational. You give clear opinions, not just data dumps."""
 
     def __init__(self):
         self.client = None
