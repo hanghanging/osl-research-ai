@@ -421,14 +421,17 @@ with col_right:
 
 st.markdown('<div style="border-bottom:1px solid #00FF41;margin:14px 0 18px 0"></div>', unsafe_allow_html=True)
 
-# Status bar
+# Status bar + LLM mode indicator
 now_utc = datetime.now(timezone.utc).strftime("%H:%M:%S UTC")
+llm_mode = "LLM · GROQ" if st.session_state.analyst.llm_available else "RULE ENGINE"
+llm_color = "#00FF41" if st.session_state.analyst.llm_available else "#FF6600"
 st.markdown(
     f'<div class="status-bar">'
     f'<span class="dot"></span>'
     f'<span>LIVE</span><span>·</span>'
     f'<span>MARKET DATA SYNCED</span><span>·</span>'
     f'<span>{now_utc}</span><span>·</span>'
+    f'<span style="color:{llm_color}">{llm_mode}</span><span>·</span>'
     f'<span>{t["authorized"]}</span>'
     f'</div>',
     unsafe_allow_html=True,
