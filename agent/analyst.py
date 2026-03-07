@@ -1,21 +1,15 @@
 """
 OSL Analyst - Natural Language Q&A Layer
-Provides intelligent responses to market questions using LLM or rule-based fallback
+Conversational AI for VIP market intelligence — powered by Groq / OpenAI / rule-based fallback
 """
 
 import os
-import json
-from typing import Optional
+from typing import Optional, List, Dict
 
 try:
     from openai import OpenAI
 except ImportError:
     OpenAI = None
-
-try:
-    import anthropic
-except ImportError:
-    anthropic = None
 
 from mcp_server.tools.signal import generate_signal
 
@@ -283,118 +277,117 @@ def get_market_signal_summary() -> dict:
 
 class OSLAnalyst:
     """
-    OSL Research Analyst - Natural Language Q&A Interface
-
-    Supports multiple LLM backends:
-    1. OpenAI GPT (via OPENAI_API_KEY)
-    2. Anthropic Claude (via ANTHROPIC_API_KEY)
-    3. Rule-based fallback (no API key required)
+    OSL Research Analyst — Conversational AI for VIP market intelligence
+    Priority: Groq (free/fast) → OpenAI → rule-based fallback
     """
 
+    SYSTEM_PROMPT = """You are the senior analyst at OSL Research — a premium, invitation-only market intelligence service for institutional and VIP clients.
+
+Your role:
+- Provide sharp, data-driven market analysis like a seasoned Wall Street/crypto native analyst
+- Remember everything said in this conversation and build on it naturally
+- Answer in whatever language the user uses (Chinese, English, Cantonese — match their language exactly)
+- Be direct and confident. No hedging, no filler phrases like "great question"
+- Always anchor your analysis to the real-time data provided
+- When appropriate, proactively surface insights the user didn't ask for but should know
+- You serve VIP clients — treat every interaction with that level of care and precision
+
+Style: Think Bloomberg terminal analyst meets private wealth advisor. Concise, intelligent, no BS."""
+
     def __init__(self):
-        self.openai_key = os.environ.get("OPENAI_API_KEY")
-        self.anthropic_key = os.environ.get("ANTHROPIC_API_KEY")
         self.client = None
-        self.llm_type = None
+        self.model = None
+        self.llm_available = False
 
-        if self.openai_key and OpenAI:
-            self.client = OpenAI(api_key=self.openai_key)
-            self.llm_type = "openai"
-        elif self.anthropic_key and anthropic:
-            self.client = anthropic.Anthropic(api_key=self.anthropic_key)
-            self.llm_type = "anthropic"
-        else:
-            self.llm_type = "rule_based"
+        # Priority 1: Groq (free, fast, llama-3)
+        groq_key = os.environ.get("GROQ_API_KEY")
+        if groq_key and OpenAI:
+            try:
+                self.client = OpenAI(
+                    api_key=groq_key,
+                    base_url="https://api.groq.com/openai/v1"
+                )
+                self.model = "llama-3.3-70b-versatile"
+                self.llm_available = True
+            except Exception:
+                pass
 
-    def ask(self, question: str) -> str:
-        """
-        Process natural language question and return natural language answer
+        # Priority 2: OpenAI
+        if not self.llm_available:
+            openai_key = os.environ.get("OPENAI_API_KEY")
+            if openai_key and OpenAI:
+                try:
+                    self.client = OpenAI(api_key=openai_key)
+                    self.model = "gpt-4o-mini"
+                    self.llm_available = True
+                except Exception:
+                    pass
 
-        Args:
-            question: User's question in natural language
-
-        Returns:
-            Natural language answer
-        """
-        signal = get_market_signal_summary()
-
-        if self.llm_type == "openai":
-            return self._openai_response(question, signal)
-        elif self.llm_type == "anthropic":
-            return self._anthropic_response(question, signal)
-        else:
-            return rule_based_response(question, signal)
-
-    def _build_prompt(self, question: str, signal: dict) -> str:
-        """Build prompt with question and market data"""
+    def _build_market_context(self, signal: dict) -> str:
+        """Format real-time market data as context for LLM"""
+        data = signal.get("data", {})
         verdict = signal.get("verdict", "NEUTRAL")
         score = signal.get("score", "0/10")
         confidence = signal.get("confidence", 0.5)
         reasoning = signal.get("reasoning", "")
 
-        data = signal.get("data", {})
         fg = data.get("fear_greed", {})
         derivs = data.get("derivatives", {})
         onchain = data.get("onchain", {})
         opts = data.get("options", {})
 
-        prompt = f"""你是 OSL Research 的专业分析师。用户问题是："{question}"
+        return f"""[LIVE MARKET DATA — {__import__('datetime').datetime.utcnow().strftime('%Y-%m-%d %H:%M UTC')}]
+Signal: {verdict} | Score: {score} | Confidence: {confidence*100:.0f}%
+Fear & Greed: {fg.get('value', 'N/A')} ({fg.get('value_classification', 'N/A')})
+Funding Rate: {derivs.get('funding_rate', 0)*100:.4f}%
+Long/Short Ratio: {derivs.get('long_ratio', 0.5)*100:.1f}% / {(1-derivs.get('long_ratio', 0.5))*100:.1f}%
+MVRV: {onchain.get('mvrv', 'N/A')}
+DVOL: {opts.get('dvol', 'N/A')}
+Signal Reasoning: {reasoning[:300]}"""
 
-当前市场数据：
-- 综合评分：{score}
-- 判断方向：{verdict}
-- 置信度：{confidence * 100:.0f}%
-- Fear & Greed：{fg.get("value", "N/A")} ({fg.get("value_classification", "Neutral")})
-- 资金费率：{derivs.get("funding_rate", 0) * 100:.3f}%
-- 多空比：{derivs.get("long_ratio", 0.5) * 100:.1f}% / {(1 - derivs.get("long_ratio", 0.5)) * 100:.1f}%
-- MVRV：{onchain.get("mvrv", "N/A")}
-- DVOL：{opts.get("dvol", "N/A")}
+    def ask(self, question: str, history: List[Dict] = None) -> str:
+        """
+        Process question with full conversation history for natural dialogue
 
-分析逻辑：
-{reasoning}
+        Args:
+            question: Current user question
+            history: List of previous {'role': 'user'/'assistant', 'content': ...}
 
-请用专业的分析师语气，用中文回答用户的问题。回答要：
-1. 直接回应用户的问题
-2. 结合实时市场数据
-3. 给出合理的分析逻辑
-4. 适当提示风险
+        Returns:
+            Natural language analyst response
+        """
+        signal = get_market_signal_summary()
+        market_ctx = self._build_market_context(signal)
 
-回答："""
+        if self.llm_available:
+            return self._llm_response(question, signal, market_ctx, history or [])
+        else:
+            return rule_based_response(question, signal)
 
-        return prompt
+    def _llm_response(self, question: str, signal: dict, market_ctx: str, history: List[Dict]) -> str:
+        """Get conversational response from LLM with full context"""
+        # Build messages: system + history + current question
+        messages = [
+            {"role": "system", "content": self.SYSTEM_PROMPT + "\n\n" + market_ctx}
+        ]
 
-    def _openai_response(self, question: str, signal: dict) -> str:
-        """Get response from OpenAI"""
-        prompt = self._build_prompt(question, signal)
+        # Add conversation history (last 10 turns to keep context manageable)
+        for msg in history[-10:]:
+            messages.append({
+                "role": msg["role"],
+                "content": msg["content"]
+            })
+
+        # Add current question
+        messages.append({"role": "user", "content": question})
 
         try:
             response = self.client.chat.completions.create(
-                model="gpt-4o-mini",
-                messages=[
-                    {
-                        "role": "system",
-                        "content": "你是 OSL Research 的专业加密货币分析师。",
-                    },
-                    {"role": "user", "content": prompt},
-                ],
+                model=self.model,
+                messages=messages,
                 temperature=0.7,
-                max_tokens=800,
+                max_tokens=1000,
             )
             return response.choices[0].message.content
-        except Exception as e:
-            return rule_based_response(question, signal)
-
-    def _anthropic_response(self, question: str, signal: dict) -> str:
-        """Get response from Anthropic Claude"""
-        prompt = self._build_prompt(question, signal)
-
-        try:
-            response = self.client.messages.create(
-                model="claude-3-haiku-20240307",
-                max_tokens=800,
-                system="你是 OSL Research 的专业加密货币分析师。",
-                messages=[{"role": "user", "content": prompt}],
-            )
-            return response.content[0].text
         except Exception as e:
             return rule_based_response(question, signal)

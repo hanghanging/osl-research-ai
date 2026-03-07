@@ -101,6 +101,14 @@ for k, v in [
         st.session_state[k] = v
 
 if "analyst" not in st.session_state:
+    # Inject API keys from Streamlit secrets if available
+    import os
+    for k in ["GROQ_API_KEY", "OPENAI_API_KEY"]:
+        try:
+            if k in st.secrets and not os.environ.get(k):
+                os.environ[k] = st.secrets[k]
+        except Exception:
+            pass
     st.session_state.analyst = OSLAnalyst()
 
 t = LANG[st.session_state.lang]
@@ -497,8 +505,10 @@ for msg in st.session_state.messages:
 prompt = st.chat_input(t["input_placeholder"])
 if prompt:
     st.session_state.messages.append({"role": "user", "content": prompt})
+    # Pass conversation history for context-aware dialogue
+    history = st.session_state.messages[:-1]  # exclude current message
     with st.spinner(t["thinking"]):
-        response = st.session_state.analyst.ask(prompt + lang_hint)
+        response = st.session_state.analyst.ask(prompt + lang_hint, history=history)
     st.session_state.messages.append({"role": "assistant", "content": response})
     st.rerun()
 
