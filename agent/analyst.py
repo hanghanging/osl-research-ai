@@ -379,21 +379,34 @@ PERSONA: Senior desk analyst at an institutional crypto firm. Sharp, data-first,
         self.llm_available = False
         self.provider = None
 
-        # Priority 1: Google Gemini 2.0 Flash (best free, OpenAI-compatible)
-        gemini_key = os.environ.get("GOOGLE_API_KEY")
-        if gemini_key and OpenAI:
+        # Priority 1: OpenRouter (free, no daily quota, auto-routes to best available model)
+        or_key = os.environ.get("OPENROUTER_API_KEY")
+        if or_key and OpenAI:
             try:
                 self.client = OpenAI(
-                    api_key=gemini_key,
-                    base_url="https://generativelanguage.googleapis.com/v1beta/openai/"
+                    api_key=or_key,
+                    base_url="https://openrouter.ai/api/v1",
+                    default_headers={"HTTP-Referer": "https://osl-research-ai.streamlit.app", "X-Title": "OSL Research AI"}
                 )
-                self.model = "gemini-2.0-flash"
+                self.model = "openrouter/free"
                 self.llm_available = True
-                self.provider = "GEMINI"
+                self.provider = "OPENROUTER"
             except Exception:
                 pass
 
-        # Priority 2: Groq (Llama 3.3 70B)
+        # Priority 2: Google Gemini 2.0 Flash
+        if not self.llm_available:
+            gemini_key = os.environ.get("GOOGLE_API_KEY")
+            if gemini_key and OpenAI:
+                try:
+                    self.client = OpenAI(api_key=gemini_key, base_url="https://generativelanguage.googleapis.com/v1beta/openai/")
+                    self.model = "gemini-2.0-flash"
+                    self.llm_available = True
+                    self.provider = "GEMINI"
+                except Exception:
+                    pass
+
+        # Priority 3: Groq (Llama 3.3 70B)
         if not self.llm_available:
             groq_key = os.environ.get("GROQ_API_KEY")
             if groq_key and OpenAI:
@@ -405,7 +418,7 @@ PERSONA: Senior desk analyst at an institutional crypto firm. Sharp, data-first,
                 except Exception:
                     pass
 
-        # Priority 3: OpenAI
+        # Priority 4: OpenAI
         if not self.llm_available:
             openai_key = os.environ.get("OPENAI_API_KEY")
             if openai_key and OpenAI:

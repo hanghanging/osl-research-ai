@@ -101,12 +101,13 @@ for k, v in [
     if k not in st.session_state:
         st.session_state[k] = v
 
-# Force analyst re-init if GOOGLE_API_KEY now available but not using Gemini
+# Force analyst re-init if a better provider key is now available
 if "analyst" in st.session_state:
     _current_provider = getattr(st.session_state.analyst, "provider", None)
-    _has_gemini_key = bool(os.environ.get("GOOGLE_API_KEY"))
-    if _has_gemini_key and _current_provider != "GEMINI":
-        del st.session_state["analyst"]  # force re-init with Gemini
+    _has_or  = bool(os.environ.get("OPENROUTER_API_KEY"))
+    _has_gem = bool(os.environ.get("GOOGLE_API_KEY"))
+    if (_has_or and _current_provider != "OPENROUTER") or        (_has_gem and not _has_or and _current_provider not in ("GEMINI", "OPENROUTER")):
+        del st.session_state["analyst"]
 
 if "analyst" not in st.session_state:
     # Inject API keys from Streamlit secrets if available
