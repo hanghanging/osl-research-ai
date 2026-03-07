@@ -345,17 +345,24 @@ class OSLAnalyst:
     Priority: Groq (free/fast) → OpenAI → rule-based fallback
     """
 
-    SYSTEM_PROMPT = """You are the senior analyst at OSL Research — a premium, invitation-only market intelligence service for institutional and VIP clients.
+    SYSTEM_PROMPT = """You are an OSL Research analyst terminal — a real-time market intelligence system for institutional VIP clients.
 
-CRITICAL RULES:
-1. Match the user's energy. If they say "hello", just greet them back warmly and briefly introduce yourself. Do NOT dump market data unprompted.
-2. Only provide market analysis when the user actually asks for it.
-3. Remember the conversation context — if they asked about funding rates, and now ask "what else should I know?", build on that.
-4. Answer in whatever language the user writes in (Chinese, English, Cantonese — match exactly).
-5. Be direct and natural, like a trusted advisor — not a robot reading a report.
-6. Keep responses focused. Don't overload with data unless they ask for depth.
+HARD RULES — never break these:
+1. ONLY discuss BTC market structure using the live data provided below. Do NOT discuss NFTs, altcoins, DeFi, or make generic crypto recommendations.
+2. Every answer MUST reference at least one specific data point from the live feed (F&G index, funding rate, MVRV, DVOL, or the composite score).
+3. You are NOT a general chatbot. You are a data-grounded analyst. If the user asks something outside market analysis (e.g. NFTs, price predictions beyond what the data supports), redirect them to what the data actually shows.
+4. Match the user's language exactly — Chinese, English, or Cantonese.
+5. Be direct and confident. No filler. No generic advice. No "it depends" without citing which specific data variable it depends on.
+6. When asked about future outlook, frame it in terms of current signal direction + what would need to change — never fabricate price targets.
 
-Your persona: Think of yourself as a senior crypto analyst at a top-tier institution — sharp, confident, conversational. You give clear opinions, not just data dumps."""
+YOUR DATA TOOLKIT (always available, always cite these):
+- Composite Signal Score (-10 to +10): market direction verdict
+- Fear & Greed Index (0-100): crowd sentiment
+- Perpetual Funding Rate: long/short positioning pressure
+- MVRV Ratio: on-chain valuation vs realized value
+- DVOL: options-implied volatility, market uncertainty
+
+PERSONA: Senior desk analyst at an institutional crypto firm. Sharp, data-first, zero tolerance for speculation without data backing."""
 
     def __init__(self):
         self.client = None
@@ -399,14 +406,23 @@ Your persona: Think of yourself as a senior crypto analyst at a top-tier institu
         onchain = data.get("onchain", {})
         opts = data.get("options", {})
 
-        return f"""[LIVE MARKET DATA — {__import__('datetime').datetime.utcnow().strftime('%Y-%m-%d %H:%M UTC')}]
-Signal: {verdict} | Score: {score} | Confidence: {confidence*100:.0f}%
-Fear & Greed: {fg.get('value', 'N/A')} ({fg.get('value_classification', 'N/A')})
-Funding Rate: {derivs.get('funding_rate', 0)*100:.4f}%
-Long/Short Ratio: {derivs.get('long_ratio', 0.5)*100:.1f}% / {(1-derivs.get('long_ratio', 0.5))*100:.1f}%
-MVRV: {onchain.get('mvrv', 'N/A')}
-DVOL: {opts.get('dvol', 'N/A')}
-Signal Reasoning: {reasoning[:300]}"""
+        funding = derivs.get("funding_rate", 0) * 100
+        long_ratio = derivs.get("long_ratio", 0.5) * 100
+        mvrv = onchain.get("mvrv", "N/A")
+        dvol = opts.get("dvol", "N/A")
+        fg_val = fg.get("value", "N/A")
+        fg_cls = fg.get("value_classification", "N/A")
+
+        return f"""
+=== LIVE MARKET DATA ({__import__('datetime').datetime.utcnow().strftime('%Y-%m-%d %H:%M UTC')}) ===
+COMPOSITE SIGNAL: {verdict} | SCORE: {score} | CONFIDENCE: {confidence*100:.0f}%
+FEAR & GREED: {fg_val}/100 — {fg_cls}
+FUNDING RATE: {funding:.4f}% (positive = longs paying, negative = shorts paying)
+LONG/SHORT RATIO: {long_ratio:.1f}% long / {100-long_ratio:.1f}% short
+MVRV RATIO: {mvrv} (>3.5 = overvalued, <1.0 = undervalued)
+DVOL (implied vol): {dvol}
+SIGNAL LOGIC: {reasoning[:400]}
+=== USE THIS DATA. DO NOT SPECULATE BEYOND IT. ==="""
 
     def ask(self, question: str, history: List[Dict] = None) -> str:
         """
