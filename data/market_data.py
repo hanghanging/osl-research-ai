@@ -35,13 +35,20 @@ def get_prices():
     except:
         cg = None
     price = cb or cg or 0
+    # Try Binance first (may be blocked on Streamlit Cloud), fallback to Bybit
+    ref_price = None
     try:
-        bn = float(fetch("https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT")['price'])
+        ref_price = float(fetch("https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT")['price'])
     except:
-        bn = price
-    prem = (cb - bn) if cb and bn else 0
-    return {"coinbase": cb or price, "binance": bn, "coingecko": cg, "price": price,
-            "premium": prem, "premium_pct": prem / bn * 100 if bn else 0}
+        pass
+    if not ref_price:
+        try:
+            ref_price = float(fetch("https://api.bybit.com/v5/market/tickers?category=spot&symbol=BTCUSDT")['result']['list'][0]['lastPrice'])
+        except:
+            ref_price = price
+    prem = (cb - ref_price) if cb and ref_price else 0
+    return {"coinbase": cb or price, "binance": ref_price, "coingecko": cg, "price": price,
+            "premium": prem, "premium_pct": prem / ref_price * 100 if ref_price else 0}
 
 def get_fear_greed():
     d = fetch("https://api.alternative.me/fng/?limit=7")
@@ -51,22 +58,73 @@ def get_fear_greed():
     return {"current": int(rows[0]['value']), "label": rows[0]['value_classification'], "history": history}
 
 def get_funding_rate():
-    rows = fetch("https://fapi.binance.com/fapi/v1/fundingRate?symbol=BTCUSDT&limit=5")
-    history = [{"time": datetime.fromtimestamp(r['fundingTime'] / 1000, tz=timezone.utc).strftime('%m-%d %H:%M'),
-                "rate": float(r['fundingRate']) * 100} for r in rows]
-    return {"current": history[-1]['rate'] if history else 0, "history": history}
+    # Try Binance fapi first, fallback to Bybit (Binance may be blocked on cloud)
+    try:
+        rows = fetch("https://fapi.binance.com/fapi/v1/fundingRate?symbol=BTCUSDT&limit=5")
+        history = [{"time": datetime.fromtimestamp(r['fundingTime'] / 1000, tz=timezone.utc).strftime('%m-%d %H:%M'),
+                    "rate": float(r['fundingRate']) * 100} for r in rows]
+        return {"current": history[-1]['rate'] if history else 0, "history": history, "source": "binance"}
+    except:
+        pass
+    # Bybit fallback
+    try:
+        d = fetch("https://api.bybit.com/v5/market/funding/history?category=linear&symbol=BTCUSDT&limit=5")
+        rows = d['result']['list']
+        history = [{"time": datetime.fromtimestamp(int(r['fundingRateTimestamp']) / 1000, tz=timezone.utc).strftime('%m-%d %H:%M'),
+                    "rate": float(r['fundingRate']) * 100} for r in rows]
+        history.reverse()
+        # Get current (next) funding rate from Bybit ticker
+        try:
+            ticker = fetch("https://api.bybit.com/v5/market/tickers?category=linear&symbol=BTCUSDT")
+            current_rate = float(ticker['result']['list'][0].get('fundingRate', history[-1]['rate'] if history else 0)) * 100
+        except:
+            current_rate = history[-1]['rate'] if history else 0
+        return {"current": current_rate, "history": history, "source": "bybit"}
+    except:
+        pass
+    # OKX fallback
+    try:
+        d = fetch("https://www.okx.com/api/v5/public/funding-rate?instId=BTC-USDT-SWAP")
+        rate = float(d['data'][0]['fundingRate']) * 100
+        return {"current": rate, "history": [], "source": "okx"}
+    except:
+        return {"current": 0, "history": [], "source": "none"}
 
 def get_open_interest():
-    snap = fetch("https://fapi.binance.com/fapi/v1/openInterest?symbol=BTCUSDT")
-    hist = fetch("https://fapi.binance.com/futures/data/openInterestHist?symbol=BTCUSDT&period=1d&limit=7")
-    history = [{"date": datetime.fromtimestamp(r['timestamp'] / 1000, tz=timezone.utc).strftime('%m-%d'),
-                "oi_btc": float(r['sumOpenInterest']), "oi_usd": float(r['sumOpenInterestValue'])} for r in hist]
-    return {"current_btc": float(snap['openInterest']), "history": history}
+    # Try Binance fapi first
+    try:
+        snap = fetch("https://fapi.binance.com/fapi/v1/openInterest?symbol=BTCUSDT")
+        hist = fetch("https://fapi.binance.com/futures/data/openInterestHist?symbol=BTCUSDT&period=1d&limit=7")
+        history = [{"date": datetime.fromtimestamp(r['timestamp'] / 1000, tz=timezone.utc).strftime('%m-%d'),
+                    "oi_btc": float(r['sumOpenInterest']), "oi_usd": float(r['sumOpenInterestValue'])} for r in hist]
+        return {"current_btc": float(snap['openInterest']), "history": history}
+    except:
+        pass
+    # Bybit fallback
+    try:
+        snap = fetch("https://api.bybit.com/v5/market/open-interest?category=linear&symbol=BTCUSDT&intervalTime=1h&limit=1")
+        current = float(snap['result']['list'][0]['openInterest']) if snap['result']['list'] else 0
+        hist_d = fetch("https://api.bybit.com/v5/market/open-interest?category=linear&symbol=BTCUSDT&intervalTime=1d&limit=7")
+        history = [{"date": datetime.fromtimestamp(int(r['timestamp']) / 1000, tz=timezone.utc).strftime('%m-%d'),
+                    "oi_btc": float(r['openInterest']), "oi_usd": 0} for r in hist_d['result']['list']]
+        history.reverse()
+        return {"current_btc": current, "history": history}
+    except:
+        return {"current_btc": 0, "history": []}
 
 def get_ls_ratio():
+    # Try Binance first, fallback to Bybit
     try:
         d = fetch("https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol=BTCUSDT&period=1h&limit=1")
         return {"long_ratio": float(d[0]['longAccount']), "short_ratio": float(d[0]['shortAccount'])}
+    except:
+        pass
+    try:
+        d = fetch("https://api.bybit.com/v5/market/account-ratio?category=linear&symbol=BTCUSDT&period=1h&limit=1")
+        row = d['result']['list'][0]
+        buy = float(row['buyRatio'])
+        sell = float(row['sellRatio'])
+        return {"long_ratio": buy, "short_ratio": sell}
     except:
         return {"long_ratio": 0.5, "short_ratio": 0.5}
 
