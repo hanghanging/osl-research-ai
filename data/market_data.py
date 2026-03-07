@@ -307,10 +307,17 @@ def get_full_market_data() -> dict:
         "macro": get_macro,
         "corr": get_btc_nasdaq_corr,
         "stablecoin": get_stablecoin_supply,
+        # Extended free sources
+        "fed": get_fed_data,
+        "btc_dom": get_btc_dominance,
+        "etf": get_etf_flows,
+        "news": get_news_sentiment,
+        "nvt": get_nvt,
+        "oil": get_oil,
     }
 
     raw = {}
-    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=10) as ex:
         futures = {ex.submit(v): k for k, v in fetchers.items()}
         for future in concurrent.futures.as_completed(futures, timeout=25):
             key = futures[future]
@@ -357,3 +364,107 @@ def get_full_market_data() -> dict:
         "composite_note": composite_note,
         "btc_price": btc_price,
     }
+
+# ── EXTENDED FREE DATA SOURCES ───────────────────────────────────────────────
+
+def get_fed_data():
+    """Fed Funds Rate proxy via ^IRX (13-week T-bill, fast, Yahoo Finance)
+    + 3-month SOFR as effective rate proxy"""
+    result = {}
+    # 13-week T-bill yield ≈ effective Fed Funds Rate
+    try:
+        raw = fetch("https://query1.finance.yahoo.com/v8/finance/chart/%5EIRX?interval=1d&range=5d", timeout=8)
+        closes = [c for c in raw['chart']['result'][0]['indicators']['quote'][0].get('close',[]) if c]
+        if closes:
+            result['fed_rate'] = {'current': closes[-1], 'prev': closes[-2] if len(closes)>1 else closes[-1]}
+    except:
+        result['fed_rate'] = None
+    # US 5Y yield as M2 proxy (correlated with money supply expansion)
+    try:
+        raw = fetch("https://query1.finance.yahoo.com/v8/finance/chart/%5EFVX?interval=1d&range=5d", timeout=8)
+        closes = [c for c in raw['chart']['result'][0]['indicators']['quote'][0].get('close',[]) if c]
+        if closes:
+            result['ust5y'] = {'current': closes[-1]}
+    except:
+        result['ust5y'] = None
+    return result
+
+def get_btc_dominance():
+    """BTC dominance from CoinGecko global market data"""
+    try:
+        d = fetch("https://api.coingecko.com/api/v3/global", timeout=8)
+        dom = d['data']['market_cap_percentage']['btc']
+        return {'btc_dom': round(dom, 2)}
+    except:
+        return None
+
+def get_etf_flows():
+    """Spot BTC ETF activity proxy via Yahoo Finance (IBIT, FBTC, GBTC volumes)"""
+    result = {}
+    tickers = {'IBIT': 'BlackRock', 'FBTC': 'Fidelity', 'GBTC': 'Grayscale'}
+    for ticker, name in tickers.items():
+        try:
+            raw = fetch(f"https://query1.finance.yahoo.com/v8/finance/chart/{ticker}?interval=1d&range=5d", timeout=8)
+            q = raw['chart']['result'][0]['indicators']['quote'][0]
+            closes = [c for c in q.get('close',[]) if c]
+            volumes = [v for v in q.get('volume',[]) if v]
+            if closes and volumes:
+                result[ticker] = {
+                    'name': name,
+                    'price': closes[-1],
+                    'volume': volumes[-1],
+                    'vol_5d_avg': statistics.mean(volumes[-5:]) if len(volumes) >= 5 else volumes[-1],
+                    'vol_vs_avg': volumes[-1] / statistics.mean(volumes[-5:]) if len(volumes) >= 5 and statistics.mean(volumes[-5:]) else 1.0
+                }
+        except:
+            result[ticker] = None
+    return result if any(result.values()) else None
+
+def get_news_sentiment():
+    """Latest crypto headlines from multiple RSS sources"""
+    import xml.etree.ElementTree as ET
+    sources = [
+        "https://www.coindesk.com/arc/outboundfeeds/rss/?outputType=xml",
+        "https://cointelegraph.com/rss",
+        "https://decrypt.co/feed",
+    ]
+    headlines = []
+    for url in sources:
+        try:
+            req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0', 'Accept': '*/*'})
+            with urllib.request.urlopen(req, timeout=8) as r:
+                xml_data = r.read().decode('utf-8', errors='ignore')
+            root = ET.fromstring(xml_data)
+            items = root.findall('.//item')[:5]
+            for item in items:
+                title = item.findtext('title', '').strip()
+                if title and len(title) > 10:
+                    headlines.append({'title': title, 'source': url.split('/')[2]})
+            if headlines:
+                break  # got enough from first working source
+        except:
+            continue
+    return {'headlines': headlines[:6], 'count': len(headlines)} if headlines else None
+
+def get_nvt():
+    """NVT Ratio + exchange netflow from CoinMetrics community"""
+    result = {}
+    for metric, key in [("NVTAdj", "nvt"), ("FlowOutExNtv", "exchange_outflow")]:
+        try:
+            rows = fetch(f"https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc&metrics={metric}&frequency=1d&page_size=7")['data']
+            vals = [{'date': r['time'][:10], 'value': float(r.get(metric, 0) or 0)} for r in rows if r.get(metric)]
+            if vals:
+                result[key] = {'current': vals[-1]['value'], 'history': vals}
+        except:
+            result[key] = None
+    return result if result else None
+
+def get_oil():
+    """Crude oil price (WTI) from Yahoo Finance"""
+    try:
+        raw = fetch("https://query1.finance.yahoo.com/v8/finance/chart/CL%3DF?interval=1d&range=5d", timeout=8)
+        closes = [c for c in raw['chart']['result'][0]['indicators']['quote'][0].get('close',[]) if c]
+        if closes:
+            return {'current': closes[-1], 'prev': closes[-2] if len(closes)>1 else closes[-1]}
+    except:
+        return None

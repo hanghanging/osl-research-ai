@@ -460,15 +460,40 @@ PERSONA: Senior desk analyst at an institutional crypto firm. Sharp, data-first,
         vix = ((mac.get("vix") or {}).get("current"))
         spd = f"{tnx-t2y:+.2f}%" if tnx and t2y else "N/A"
 
+        # Extended factors
+        fed   = (raw.get("fed") or {})
+        fed_r = (fed.get("fed_rate") or {}).get("current")
+        m2    = (fed.get("m2") or {}).get("current")
+        btc_d = ((raw.get("btc_dom") or {}).get("btc_dom"))
+        nvt_d = ((raw.get("nvt") or {}) or {})
+        nvt_v = ((nvt_d.get("nvt") or {}).get("current")) if nvt_d else None
+        oil_v = ((raw.get("oil") or {}).get("current"))
+        news  = (raw.get("news") or {})
+        news_headlines = news.get("headlines", [])[:5]
+        etf   = (raw.get("etf") or {})
+
         sig_lines = " | ".join(f"{e} {k}:{ns.split(chr(32))[0]}" for k,(e,ns) in list(signals.items())[:8])
+
+        # Format ETF summary
+        etf_lines = []
+        for ticker, edata in (etf or {}).items():
+            if edata:
+                ratio = edata.get("vol_vs_avg", 1.0)
+                etf_lines.append(f"{ticker}:{ratio:.1f}x")
+        etf_str = " ".join(etf_lines) if etf_lines else "N/A"
+
+        # Format news
+        news_str = " || ".join(h["title"][:60] for h in news_headlines) if news_headlines else "N/A"
 
         ctx = (
             f"[OSL RESEARCH {__import__('datetime').datetime.utcnow().strftime('%Y-%m-%d %H:%M UTC')}]\n"
             f"BTC=${btc:,.0f} | Signal:{composite} {note}\n"
             f"F&G:{fg.get('current','N/A')}/100({fg.get('label','')[:4]}) | Fund:{(fund.get('current') or 0):+.4f}% | OI:{(oi.get('current_btc') or 0):,.0f}BTC | L/S:{ls.get('long_ratio',0.5)*100:.0f}%L\n"
-            f"MVRV:{mvrv.get('current','N/A')} | DVOL:{dvol.get('current','N/A')}(30dAvg:{dvol.get('avg30','N/A')}) | CBprem:{pri.get('premium_pct',0):+.3f}%\n"
-            f"Stable:${(stb.get('total',0) or 0)/1e9:.0f}B(WoW:{(stb.get('w_chg_pct',0) or 0):+.1f}%) | BTC-NQ:{f'{corr:.2f}' if corr is not None else 'N/A'}\n"
-            f"DXY:{f'{dxy:.2f}' if dxy else 'N/A'} | 10Y:{f'{tnx:.2f}%' if tnx else 'N/A'} | 2Y:{f'{t2y:.2f}%' if t2y else 'N/A'} | Spread:{spd} | VIX:{f'{vix:.1f}' if vix else 'N/A'}\n"
+            f"MVRV:{mvrv.get('current','N/A')} | DVOL:{dvol.get('current','N/A')}(30dAvg:{dvol.get('avg30','N/A')}) | CBprem:{pri.get('premium_pct',0):+.3f}% | NVT:{f'{nvt_v:.0f}' if nvt_v else 'N/A'}\n"
+            f"Stable:${(stb.get('total',0) or 0)/1e9:.0f}B(WoW:{(stb.get('w_chg_pct',0) or 0):+.1f}%) | BTCdom:{f'{btc_d:.1f}%' if btc_d else 'N/A'} | BTC-NQ:{f'{corr:.2f}' if corr is not None else 'N/A'}\n"
+            f"DXY:{f'{dxy:.2f}' if dxy else 'N/A'} | 10Y:{f'{tnx:.2f}%' if tnx else 'N/A'} | 2Y:{f'{t2y:.2f}%' if t2y else 'N/A'} | Spread:{spd} | VIX:{f'{vix:.1f}' if vix else 'N/A'} | Oil:${f'{oil_v:.1f}' if oil_v else 'N/A'}\n"
+            f"FedRate:{f'{fed_r:.2f}%' if fed_r else 'N/A'} | M2:${f'{m2/1000:.1f}T' if m2 else 'N/A'} | ETF_vol:{etf_str}\n"
+            f"News: {news_str}\n"
             f"Signals: {sig_lines}\n"
             f"[CITE THIS DATA ONLY. NO SPECULATION.]"
         )
