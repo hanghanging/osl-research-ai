@@ -1,550 +1,437 @@
 import streamlit as st
 import time
+import requests
+from datetime import datetime, timezone
 from agent.analyst import OSLAnalyst, get_market_signal_summary
 
-st.set_page_config(page_title="OSL Research AI", page_icon="📊", layout="centered")
+st.set_page_config(
+    page_title="OSL Research Terminal",
+    page_icon="⬛",
+    layout="wide",
+    initial_sidebar_state="collapsed"
+)
 
-if "authenticated" not in st.session_state:
-    st.session_state.authenticated = False
-
-if "lang" not in st.session_state:
-    st.session_state["lang"] = "zh"
-
+# ─── LANGUAGE PACK ─────────────────────────────────────────────────────────────
 LANG = {
     "zh": {
-        "brand": "OSL RESEARCH",
-        "title": "OSL Research AI",
-        "subtitle": "市场情报 · 研究信号 · 风险预警",
-        "demo_tag": "Demo v1 — 仅限内部使用",
-        "auth_tag": "OSL RESEARCH",
-        "auth_title": "机构级市场智能系统",
-        "auth_subtitle": "受限访问 · 仅授权用户",
-        "auth_input_label": "访问码",
-        "auth_input_placeholder": "请输入您的访问码",
-        "auth_submit": "提交",
-        "auth_error": "访问码无效，请联系您的 OSL Research 客户经理",
-        "auth_footer": "本平台仅限受邀用户访问",
-        "authorized": "✓ 已授权访问",
-        "quick_q1": "BTC 现在该看多还是看空？",
-        "quick_q2": "当前市场结构如何？",
-        "quick_q3": "有哪些主要风险信号？",
+        "boot": [
+            "连接市场数据源",
+            "同步衍生品信号",
+            "加载链上情报",
+            "验证授权等级",
+            "欢迎进入 OSL RESEARCH TERMINAL",
+        ],
+        "brand_top": "OSL · RESEARCH",
+        "brand_sub": "市场情报  ·  研究信号  ·  风险预警",
+        "auth_title": "INTELLIGENCE TERMINAL",
+        "auth_prompt": "访问码",
+        "auth_placeholder": "████████",
+        "auth_submit": "进入",
+        "auth_error": "访问码无效 — 请联系您的 OSL Research 客户经理",
+        "auth_footer": "仅限授权用户访问",
+        "authorized": "AUTHORIZED",
+        "thinking": "分析中...",
         "input_placeholder": "输入您的市场问题...",
-        "thinking": "正在分析市场数据...",
-        "footer": "OSL Research AI | Demo v1 — 本报告不构成投资建议",
-        "last_updated": "最后更新",
-        "signal_labels": {
-            "BULLISH": "看多",
-            "BEARISH": "看空",
-            "NEUTRAL": "中性",
-        },
+        "sys_output": "SYSTEM OUTPUT",
+        "footer": "OSL RESEARCH TERMINAL  ·  DEMO v1  ·  本报告不构成投资建议",
     },
     "en": {
-        "brand": "OSL RESEARCH",
-        "title": "OSL Research AI",
-        "subtitle": "Market Intelligence · Research Signals · Risk Hooks",
-        "demo_tag": "Demo v1 — Internal Use Only",
-        "auth_tag": "OSL RESEARCH",
-        "auth_title": "Institutional Market Intelligence",
-        "auth_subtitle": "Restricted Access · Authorized Users Only",
-        "auth_input_label": "Access Code",
-        "auth_input_placeholder": "Enter your access code",
-        "auth_submit": "SUBMIT",
-        "auth_error": "Invalid access code. Contact your OSL Research representative.",
-        "auth_footer": "This platform is restricted to invited users only.",
-        "authorized": "✓ AUTHORIZED",
-        "quick_q1": "Is BTC bullish or bearish right now?",
-        "quick_q2": "What is the current market structure?",
-        "quick_q3": "What are the key risk signals?",
-        "input_placeholder": "Ask a market intelligence question...",
-        "thinking": "Analyzing market data...",
-        "footer": "OSL Research AI | Demo v1 — Not investment advice",
-        "last_updated": "Last Updated",
-        "signal_labels": {
-            "BULLISH": "BULLISH",
-            "BEARISH": "BEARISH",
-            "NEUTRAL": "NEUTRAL",
-        },
+        "boot": [
+            "CONNECTING TO MARKET FEEDS",
+            "SYNCHRONIZING DERIVATIVES SIGNALS",
+            "LOADING ONCHAIN INTELLIGENCE",
+            "VERIFYING CLEARANCE LEVEL",
+            "WELCOME TO OSL RESEARCH TERMINAL",
+        ],
+        "brand_top": "OSL · RESEARCH",
+        "brand_sub": "Market Intelligence  ·  Research Signals  ·  Risk Hooks",
+        "auth_title": "INTELLIGENCE TERMINAL",
+        "auth_prompt": "ACCESS CODE",
+        "auth_placeholder": "████████",
+        "auth_submit": "ENTER",
+        "auth_error": "INVALID ACCESS CODE — CONTACT YOUR OSL RESEARCH REPRESENTATIVE",
+        "auth_footer": "RESTRICTED ACCESS · AUTHORIZED USERS ONLY",
+        "authorized": "AUTHORIZED",
+        "thinking": "ANALYZING...",
+        "input_placeholder": "Enter your market query...",
+        "sys_output": "SYSTEM OUTPUT",
+        "footer": "OSL RESEARCH TERMINAL  ·  DEMO v1  ·  NOT INVESTMENT ADVICE",
     },
     "yue": {
-        "brand": "OSL RESEARCH",
-        "title": "OSL Research AI",
-        "subtitle": "市場情報 · 研究信號 · 風險預警",
-        "demo_tag": "Demo v1 — 僅限內部使用",
-        "auth_tag": "OSL RESEARCH",
-        "auth_title": "機構級市場智能系統",
-        "auth_subtitle": "限制訪問 · 僅授權用戶",
-        "auth_input_label": "訪問碼",
-        "auth_input_placeholder": "請輸入您嘅訪問碼",
-        "auth_submit": "提交",
-        "auth_error": "訪問碼無效，請聯絡您嘅 OSL Research 客戶經理",
-        "auth_footer": "本平台僅限受邀用戶訪問",
-        "authorized": "✓ 已授權訪問",
-        "quick_q1": "BTC 宜家應該睇好定睇淡？",
-        "quick_q2": "而家市場結構點樣？",
-        "quick_q3": "有咩主要風險信號？",
+        "boot": [
+            "連接市場數據源",
+            "同步衍生品信號",
+            "加載鏈上情報",
+            "驗證授權等級",
+            "歡迎進入 OSL RESEARCH TERMINAL",
+        ],
+        "brand_top": "OSL · RESEARCH",
+        "brand_sub": "市場情報  ·  研究信號  ·  風險預警",
+        "auth_title": "INTELLIGENCE TERMINAL",
+        "auth_prompt": "訪問碼",
+        "auth_placeholder": "████████",
+        "auth_submit": "進入",
+        "auth_error": "訪問碼無效 — 請聯絡您嘅 OSL Research 客戶經理",
+        "auth_footer": "僅限授權用戶訪問",
+        "authorized": "AUTHORIZED",
+        "thinking": "分析緊...",
         "input_placeholder": "輸入你嘅市場問題...",
-        "thinking": "緊係分析緊市場數據...",
-        "footer": "OSL Research AI | Demo v1 — 本報告唔構成投資建議",
-        "last_updated": "最後更新",
-        "signal_labels": {
-            "BULLISH": "睇好",
-            "BEARISH": "睇淡",
-            "NEUTRAL": "中性",
-        },
+        "sys_output": "SYSTEM OUTPUT",
+        "footer": "OSL RESEARCH TERMINAL  ·  DEMO v1  ·  本報告唔構成投資建議",
     },
 }
 
-t = LANG[st.session_state.get("lang", "zh")]
-
+# ─── ACCESS CODES ──────────────────────────────────────────────────────────────
 try:
-    valid_codes = st.secrets["access_codes"]
-except:
+    valid_codes = list(st.secrets["access_codes"])
+except Exception:
     valid_codes = ["OSL2026", "RESEARCH01", "ADAM2026"]
 
-st.markdown(
-    """
-    <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');
-    
-    * {
-        font-family: 'Inter', sans-serif !important;
-    }
-    
-    body {
-        background: #0A0A0A;
-    }
-    
-    .stApp {
-        background: #0A0A0A;
-    }
-    
-    .osl-header {
-        background: #0A0A0A;
-        border-bottom: 1px solid #AAFF00;
-        padding: 16px 0 24px 0;
-        margin-bottom: 24px;
-    }
-    
-    .osl-logo {
-        font-size: 13px;
-        font-weight: 700;
-        color: #AAFF00;
-        letter-spacing: 2px;
-        text-transform: uppercase;
-    }
-    
-    .osl-title {
-        font-size: 32px;
-        font-weight: 800;
-        color: #FFFFFF;
-        line-height: 1.1;
-        margin: 8px 0 4px 0;
-    }
-    
-    .osl-subtitle {
-        font-size: 14px;
-        color: #888888;
-        letter-spacing: 0.5px;
-    }
-    
-    .metric-card {
-        background: #1A1A1A;
-        border: 1px solid #2A2A2A;
-        border-radius: 8px;
-        padding: 16px;
-        text-align: center;
-    }
-    
-    .metric-label {
-        font-size: 11px;
-        color: #666666;
-        text-transform: uppercase;
-        letter-spacing: 1px;
-        margin-bottom: 6px;
-    }
-    
-    .metric-value {
-        font-size: 20px;
-        font-weight: 700;
-        color: #FFFFFF;
-    }
-    
-    .metric-value.positive {
-        color: #AAFF00;
-    }
-    
-    .metric-value.negative {
-        color: #FF4444;
-    }
-    
-    .quick-btn {
-        background: #1A1A1A;
-        border: 1px solid #2A2A2A;
-        color: #FFFFFF;
-        padding: 10px 16px;
-        border-radius: 6px;
-        font-size: 13px;
-        cursor: pointer;
-        transition: all 0.2s;
-        width: 100%;
-        text-align: left;
-    }
-    
-    .quick-btn:hover {
-        border-color: #AAFF00;
-        background: #1F2A0A;
-    }
-    
-    .user-message {
-        background: #1A1A1A;
-        border: 1px solid #2A2A2A;
-        border-radius: 8px;
-        padding: 12px 16px;
-        margin: 8px 0;
-    }
-    
-    .assistant-message {
-        background: #0F1F00;
-        border: 1px solid #AAFF00;
-        border-radius: 8px;
-        padding: 12px 16px;
-        margin: 8px 0;
-    }
-    
-    .auth-container {
-        max-width: 400px;
-        margin: 80px auto;
-        text-align: center;
-    }
-    
-    .auth-badge {
-        background: #0F2A00;
-        border: 1px solid #AAFF00;
-        color: #AAFF00;
-        padding: 4px 12px;
-        border-radius: 4px;
-        font-size: 11px;
-        letter-spacing: 1px;
-        display: inline-block;
-        text-transform: uppercase;
-    }
-    
-    .osl-footer {
-        border-top: 1px solid #1A1A1A;
-        padding-top: 16px;
-        margin-top: 32px;
-        text-align: center;
-        font-size: 11px;
-        color: #444444;
-    }
-    
-    .auth-title {
-        font-size: 32px;
-        font-weight: 800;
-        color: #FFFFFF;
-        line-height: 1.1;
-        margin: 8px 0 4px 0;
-    }
-    
-    .auth-subtitle {
-        font-size: 14px;
-        color: #888888;
-        letter-spacing: 0.5px;
-    }
-    
-    .auth-footer {
-        text-align: center;
-        color: #444444;
-        font-size: 12px;
-        margin-top: 32px;
-    }
-    
-    .stButton > button {
-        background: #1A1A1A;
-        border: 1px solid #2A2A2A;
-        color: #FFFFFF;
-        border-radius: 6px;
-        padding: 10px 16px;
-        transition: all 0.2s;
-    }
-    
-    .stButton > button:hover {
-        border-color: #AAFF00;
-        background: #1F2A0A;
-    }
-    
-    .stTextInput > div > div > input {
-        background: #1A1A1A;
-        border: 1px solid #2A2A2A;
-        color: #FFFFFF;
-    }
-    
-    .stTextInput > div > div > input:focus {
-        border-color: #AAFF00;
-    }
-    
-    div[data-testid="stChatMessage"] {
-        background: transparent;
-    }
-    
-    div[data-testid="stChatMessageContent"] {
-        background: #1A1A1A;
-        border: 1px solid #2A2A2A;
-        border-radius: 8px;
-    }
-    
-    div[data-testid="stChatMessage"][data-testid="user"] div[data-testid="stChatMessageContent"] {
-        background: #1A1A1A;
-        border: 1px solid #2A2A2A;
-    }
-    
-    div[data-testid="stChatMessage"][data-testid="assistant"] div[data-testid="stChatMessageContent"] {
-        background: #0F1F00;
-        border: 1px solid #AAFF00;
-    }
-    
-    .lang-btn {
-        background: #1A1A1A;
-        border: 1px solid #2A2A2A;
-        color: #888888;
-        padding: 4px 12px;
-        border-radius: 4px;
-        font-size: 11px;
-        cursor: pointer;
-        letter-spacing: 1px;
-        font-weight: 600;
-    }
-    .lang-btn.active {
-        border-color: #AAFF00;
-        color: #AAFF00;
-        background: #0F2A00;
-    }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
-
-if not st.session_state.authenticated:
-    col_auth_left, col_auth_right = st.columns([3, 1])
-    with col_auth_left:
-        st.markdown(
-            f"""
-            <div class="auth-container">
-                <div class="auth-badge">{t["auth_tag"]}</div>
-                <h1 class="auth-title">{t["auth_title"]}</h1>
-                <p class="auth-subtitle">{t["auth_subtitle"]}</p>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-    with col_auth_right:
-        l_col1, l_col2, l_col3 = st.columns(3)
-        with l_col1:
-            if st.button("中文", key="lang_zh"):
-                st.session_state["lang"] = "zh"
-                st.rerun()
-        with l_col2:
-            if st.button("ENG", key="lang_en"):
-                st.session_state["lang"] = "en"
-                st.rerun()
-        with l_col3:
-            if st.button("粵語", key="lang_yue"):
-                st.session_state["lang"] = "yue"
-                st.rerun()
-
-    with st.form("auth_form"):
-        code_input = st.text_input(
-            t["auth_input_label"],
-            type="password",
-            placeholder=t["auth_input_placeholder"],
-        )
-        submit_btn = st.form_submit_button(t["auth_submit"])
-
-    if submit_btn:
-        if code_input in valid_codes:
-            st.session_state.authenticated = True
-            st.rerun()
-        else:
-            st.error(t["auth_error"])
-
-    st.markdown(
-        f'<div class="auth-footer">{t["auth_footer"]}</div>',
-        unsafe_allow_html=True,
-    )
-    st.stop()
-
-col_header_left, col_header_right = st.columns([3, 1])
-with col_header_left:
-    st.markdown(
-        f"""
-        <div class="osl-header">
-            <div class="osl-logo">{t["brand"]}</div>
-            <div class="osl-title">{t["title"]}</div>
-            <div class="osl-subtitle">{t["subtitle"]}</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-with col_header_right:
-    l_col1, l_col2, l_col3 = st.columns(3)
-    with l_col1:
-        if st.button("中文", key="lang_zh_main"):
-            st.session_state["lang"] = "zh"
-            st.rerun()
-    with l_col2:
-        if st.button("ENG", key="lang_en_main"):
-            st.session_state["lang"] = "en"
-            st.rerun()
-    with l_col3:
-        if st.button("粵語", key="lang_yue_main"):
-            st.session_state["lang"] = "yue"
-            st.rerun()
-
-st.markdown(
-    f'<span class="auth-badge">{t["authorized"]}</span>', unsafe_allow_html=True
-)
-st.markdown("---")
-st.markdown(
-    """
-    <style>
-    hr {
-        border-top: 1px solid #AAFF00;
-        margin: 8px 0 24px 0;
-    }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
-
-if "messages" not in st.session_state:
-    st.session_state.messages = []
+# ─── SESSION STATE ─────────────────────────────────────────────────────────────
+for k, v in [
+    ("authenticated", False),
+    ("boot_done", False),
+    ("lang", "zh"),
+    ("messages", []),
+]:
+    if k not in st.session_state:
+        st.session_state[k] = v
 
 if "analyst" not in st.session_state:
     st.session_state.analyst = OSLAnalyst()
 
-with st.spinner("Loading market data..."):
+t = LANG[st.session_state.lang]
+
+# ─── GLOBAL CSS + MATRIX RAIN ──────────────────────────────────────────────────
+st.markdown("""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap');
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body, .stApp { background: #000 !important; color: #00FF41 !important; }
+.stApp { font-family: 'Share Tech Mono', 'Courier New', monospace !important; }
+#MainMenu, footer, header, .stDeployButton { display: none !important; }
+.block-container { padding: 2rem 3rem 2rem 3rem !important; max-width: 1080px !important; }
+
+/* Matrix rain */
+#mx { position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:0;pointer-events:none;opacity:.05; }
+
+/* Auth page */
+.auth-outer {
+    display:flex;flex-direction:column;align-items:center;
+    justify-content:center;min-height:80vh;gap:0;
+}
+.auth-brand { font-size:11px;letter-spacing:5px;color:#00FF41;opacity:.4;margin-bottom:36px; }
+.auth-title { font-size:12px;letter-spacing:4px;color:#00FF41;opacity:.7;margin-bottom:52px; }
+.auth-label { font-size:9px;letter-spacing:3px;color:#333;margin-bottom:6px; }
+.auth-foot  { margin-top:52px;font-size:9px;letter-spacing:3px;color:#1a1a1a; }
+
+/* Top bar */
+.top-bar {
+    display:grid;grid-template-columns:1fr auto;
+    align-items:end;
+    border-bottom:1px solid #00FF41;
+    padding-bottom:14px;margin-bottom:20px;
+}
+.brand-line-1 { font-size:10px;letter-spacing:4px;color:#00FF41;opacity:.45;margin-bottom:4px; }
+.brand-line-2 { font-size:13px;letter-spacing:2px;color:#00FF41;opacity:.75; }
+
+/* Lang buttons — flush right, uniform width */
+.lang-row { display:flex;gap:6px;align-items:center;justify-content:flex-end; }
+
+/* Status bar */
+.status-bar {
+    display:flex;align-items:center;gap:12px;
+    font-size:9px;letter-spacing:2px;color:#00FF41;opacity:.4;
+    margin-bottom:18px;
+}
+.dot { width:5px;height:5px;border-radius:50%;background:#00FF41;
+       animation:pulse 2s infinite;display:inline-block; }
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.2;transform:scale(.7)}}
+
+/* Metric grid */
+.mgrid {
+    display:grid;grid-template-columns:repeat(4,1fr);
+    gap:1px;background:#0d0d0d;border:1px solid #0d0d0d;
+    margin-bottom:22px;
+}
+.mcell { background:#000;padding:14px 16px; }
+.mlabel { font-size:8px;letter-spacing:3px;color:#2a2a2a;margin-bottom:5px; }
+.mval  { font-size:17px;color:#00FF41; }
+.mval.red { color:#FF3333; }
+.mval.dim { color:#555; }
+.msub  { font-size:8px;letter-spacing:1px;color:#333;margin-top:3px; }
+
+/* Chat messages */
+.msg-u {
+    border-left:2px solid #1a1a1a;padding:8px 14px;
+    margin-bottom:6px;font-size:12px;color:#555;
+}
+.msg-u::before { content:"> ";color:#333; }
+.msg-a {
+    border-left:2px solid #00FF41;padding:10px 14px;
+    margin-bottom:18px;font-size:12px;color:#00FF41;
+    white-space:pre-wrap;line-height:1.75;
+}
+.sysout {
+    font-size:8px;letter-spacing:2px;color:#0a2a0a;
+    margin-bottom:8px;display:block;
+}
+
+/* Input */
+div[data-testid="stChatInput"] > div {
+    background:#000 !important;border:0 !important;
+    border-bottom:1px solid #1a1a1a !important;border-radius:0 !important;
+}
+div[data-testid="stChatInput"] textarea {
+    background:#000 !important;color:#00FF41 !important;
+    font-family:'Share Tech Mono',monospace !important;
+    font-size:13px !important;caret-color:#00FF41;
+}
+div[data-testid="stChatInput"] button { color:#00FF41 !important;background:transparent !important; }
+
+/* Chat message containers */
+div[data-testid="stChatMessage"] { background:transparent !important;padding:0 !important; }
+div[data-testid="stChatMessageContent"] { background:transparent !important;border:none !important;padding:0 !important; }
+
+/* Streamlit buttons */
+.stButton > button {
+    background:transparent !important;border:1px solid #1a1a1a !important;
+    color:#333 !important;border-radius:0 !important;
+    font-family:'Share Tech Mono',monospace !important;
+    font-size:9px !important;letter-spacing:2px !important;
+    padding:5px 10px !important;transition:all .15s !important;
+    width:100% !important;
+}
+.stButton > button:hover { border-color:#00FF41 !important;color:#00FF41 !important; }
+
+/* Text input (auth) */
+.stTextInput > div > div > input {
+    background:#000 !important;border:0 !important;
+    border-bottom:1px solid #1a1a1a !important;border-radius:0 !important;
+    color:#00FF41 !important;font-family:'Share Tech Mono',monospace !important;
+    font-size:14px !important;caret-color:#00FF41;
+}
+.stTextInput > div > div > input:focus { border-bottom-color:#00FF41 !important; }
+
+/* Footer */
+.term-foot {
+    border-top:1px solid #0a0a0a;margin-top:28px;
+    padding-top:10px;font-size:8px;letter-spacing:2px;
+    color:#1a1a1a;text-align:center;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar{width:3px}
+::-webkit-scrollbar-track{background:#000}
+::-webkit-scrollbar-thumb{background:#1a1a1a}
+::-webkit-scrollbar-thumb:hover{background:#00FF41}
+
+/* Spinner */
+.stSpinner > div { border-top-color:#00FF41 !important; }
+</style>
+
+<canvas id="mx"></canvas>
+<script>
+(function(){
+    var c=document.getElementById("mx");
+    if(!c)return;
+    var x=c.getContext("2d");
+    function resize(){c.width=window.innerWidth;c.height=window.innerHeight;}
+    resize();
+    window.addEventListener("resize",resize);
+    var cols=Math.floor(c.width/16),drops=[];
+    for(var i=0;i<cols;i++)drops[i]=Math.random()*c.height/16;
+    var ch="01アイウエオカキクサシスセタチツテナニヌネハヒフヘマミムメ";
+    setInterval(function(){
+        x.fillStyle="rgba(0,0,0,0.05)";
+        x.fillRect(0,0,c.width,c.height);
+        x.fillStyle="#00FF41";x.font="13px monospace";
+        drops.forEach(function(y,i){
+            x.fillText(ch[Math.floor(Math.random()*ch.length)],i*16,y*16);
+            if(y*16>c.height&&Math.random()>.975)drops[i]=0;
+            drops[i]++;
+        });
+    },55);
+})();
+</script>
+""", unsafe_allow_html=True)
+
+# ─── AUTH PAGE ─────────────────────────────────────────────────────────────────
+if not st.session_state.authenticated:
+    st.markdown('<div class="auth-outer">', unsafe_allow_html=True)
+    st.markdown(f'<div class="auth-brand">{t["brand_top"]}</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="auth-title">{t["auth_title"]}</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="auth-label">{t["auth_prompt"]}</div>', unsafe_allow_html=True)
+
+    with st.form("auth_form", clear_on_submit=True):
+        code = st.text_input("", type="password", placeholder=t["auth_placeholder"], label_visibility="collapsed")
+        submitted = st.form_submit_button(t["auth_submit"])
+
+    if submitted:
+        if code in valid_codes:
+            st.session_state.authenticated = True
+            st.rerun()
+        else:
+            st.markdown(
+                f'<div style="color:#FF3333;font-size:10px;letter-spacing:2px;margin-top:10px">'
+                f'{t["auth_error"]}</div>',
+                unsafe_allow_html=True,
+            )
+
+    st.markdown(f'<div class="auth-foot">{t["auth_footer"]}</div>', unsafe_allow_html=True)
+    st.markdown('</div>', unsafe_allow_html=True)
+    st.stop()
+
+# ─── BOOT SEQUENCE ─────────────────────────────────────────────────────────────
+if not st.session_state.boot_done:
+    ph = st.empty()
+    lines = t["boot"]
+    for i in range(len(lines)):
+        rendered = ""
+        for j in range(i + 1):
+            if j < len(lines) - 1:
+                rendered += f"> {lines[j]}  .........[OK]<br>"
+            else:
+                rendered += f"> {lines[j]}<span style='animation:blink 1s infinite'>█</span>"
+        ph.markdown(
+            f'<div style="font-family:\'Share Tech Mono\',monospace;color:#00FF41;'
+            f'padding:80px 0;min-height:260px;font-size:13px;line-height:2.2;">'
+            f'{rendered}</div>'
+            f'<style>@keyframes blink{{0%,100%{{opacity:1}}50%{{opacity:0}}}}</style>',
+            unsafe_allow_html=True,
+        )
+        time.sleep(0.45)
+    time.sleep(0.7)
+    st.session_state.boot_done = True
+    ph.empty()
+    st.rerun()
+
+# ─── LIVE BTC PRICE ────────────────────────────────────────────────────────────
+@st.cache_data(ttl=30)
+def get_btc_price():
+    try:
+        r = requests.get(
+            "https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT", timeout=5
+        )
+        return f"${float(r.json()['price']):,.0f}"
+    except Exception:
+        return "N/A"
+
+# ─── MAIN TERMINAL ─────────────────────────────────────────────────────────────
+
+# Top bar: brand (left) + lang switcher (right)
+col_left, col_right = st.columns([3, 1])
+
+with col_left:
+    st.markdown(
+        f'<div class="brand-line-1">{t["brand_top"]}</div>'
+        f'<div class="brand-line-2">{t["brand_sub"]}</div>',
+        unsafe_allow_html=True,
+    )
+
+with col_right:
+    lc1, lc2, lc3 = st.columns(3)
+    with lc1:
+        if st.button("中文", key="l_zh"):
+            st.session_state.lang = "zh"; st.rerun()
+    with lc2:
+        if st.button("ENG", key="l_en"):
+            st.session_state.lang = "en"; st.rerun()
+    with lc3:
+        if st.button("粵語", key="l_yue"):
+            st.session_state.lang = "yue"; st.rerun()
+
+st.markdown('<div style="border-bottom:1px solid #00FF41;margin:14px 0 18px 0"></div>', unsafe_allow_html=True)
+
+# Status bar
+now_utc = datetime.now(timezone.utc).strftime("%H:%M:%S UTC")
+st.markdown(
+    f'<div class="status-bar">'
+    f'<span class="dot"></span>'
+    f'<span>LIVE</span><span>·</span>'
+    f'<span>MARKET DATA SYNCED</span><span>·</span>'
+    f'<span>{now_utc}</span><span>·</span>'
+    f'<span>{t["authorized"]}</span>'
+    f'</div>',
+    unsafe_allow_html=True,
+)
+
+# Metrics
+with st.spinner(""):
     signal = get_market_signal_summary()
 
-data = signal.get("data", {})
-fg = data.get("fear_greed", {})
+data   = signal.get("data", {})
+fg     = data.get("fear_greed", {})
 derivs = data.get("derivatives", {})
-onchain = data.get("onchain", {})
+onchain= data.get("onchain", {})
 
-fg_value = fg.get("value", "--")
-fg_class = fg.get("value_classification", "Neutral")
-funding_rate = derivs.get("funding_rate", 0) * 100
-mvrv = onchain.get("mvrv", "--")
+fg_val  = fg.get("value", "--")
+fg_cls  = fg.get("value_classification", "")
+funding = derivs.get("funding_rate", 0) * 100
+mvrv    = onchain.get("mvrv", "--")
+btc_px  = get_btc_price()
 
-fg_color_class = (
-    "positive"
-    if fg_value != "--" and int(fg_value) >= 50
-    else "negative"
-    if fg_value != "--" and int(fg_value) <= 30
-    else ""
-)
-funding_color_class = "positive" if funding_rate <= 0 else "negative"
-mvrv_color_class = (
-    "positive"
-    if mvrv != "--" and float(mvrv) < 1
-    else "negative"
-    if mvrv != "--" and float(mvrv) > 3.5
-    else ""
-)
+def _c(val, low=30, high=70):
+    if val == "--": return "dim"
+    v = float(val)
+    if v <= low: return "red"
+    if v >= high: return ""
+    return "dim"
 
-col1, col2, col3, col4 = st.columns(4)
-with col1:
-    st.markdown(
-        f"""
-        <div class="metric-card">
-            <div class="metric-label">BTC Price</div>
-            <div class="metric-value">$67,420</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-with col2:
-    st.markdown(
-        f"""
-        <div class="metric-card">
-            <div class="metric-label">Fear & Greed</div>
-            <div class="metric-value {fg_color_class}">{fg_value}</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-with col3:
-    st.markdown(
-        f"""
-        <div class="metric-card">
-            <div class="metric-label">Funding Rate</div>
-            <div class="metric-value {funding_color_class}">{funding_rate:.3f}%</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-with col4:
-    st.markdown(
-        f"""
-        <div class="metric-card">
-            <div class="metric-label">MVRV</div>
-            <div class="metric-value {mvrv_color_class}">{mvrv}</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+fg_color  = _c(fg_val)
+mvrv_color= "red" if mvrv != "--" and float(mvrv) > 3.5 else ""
+fund_color= "red" if funding > 0.05 else ""
 
-st.markdown("")
+st.markdown(f"""
+<div class="mgrid">
+  <div class="mcell">
+    <div class="mlabel">BTC / USDT</div>
+    <div class="mval">{btc_px}</div>
+  </div>
+  <div class="mcell">
+    <div class="mlabel">FEAR &amp; GREED</div>
+    <div class="mval {fg_color}">{fg_val}</div>
+    <div class="msub">{fg_cls.upper()}</div>
+  </div>
+  <div class="mcell">
+    <div class="mlabel">FUNDING RATE</div>
+    <div class="mval {fund_color}">{funding:.3f}%</div>
+  </div>
+  <div class="mcell">
+    <div class="mlabel">MVRV RATIO</div>
+    <div class="mval {mvrv_color}">{mvrv}</div>
+  </div>
+</div>
+""", unsafe_allow_html=True)
 
-col_btn1, col_btn2, col_btn3 = st.columns(3)
-with col_btn1:
-    if st.button(f"📈 {t['quick_q1']}", key="btn1"):
-        st.session_state.quick_question = t["quick_q1"]
-with col_btn2:
-    if st.button(f"🔍 {t['quick_q2']}", key="btn2"):
-        st.session_state.quick_question = t["quick_q2"]
-with col_btn3:
-    if st.button(f"⚠️ {t['quick_q3']}", key="btn3"):
-        st.session_state.quick_question = t["quick_q3"]
+# Chat history
+for msg in st.session_state.messages:
+    if msg["role"] == "user":
+        st.markdown(f'<div class="msg-u">{msg["content"]}</div>', unsafe_allow_html=True)
+    else:
+        st.markdown(
+            f'<div class="msg-a">'
+            f'<span class="sysout">{t["sys_output"]} ──────────────────────</span>'
+            f'{msg["content"]}'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
 
-for message in st.session_state.messages:
-    with st.chat_message(message["role"]):
-        st.markdown(message["content"])
-
-if "quick_question" in st.session_state:
-    question = st.session_state.quick_question
-    del st.session_state.quick_question
-    st.chat_input(t["input_placeholder"], key="dynamic_input")
-
-default_question = ""
-if "quick_question" in st.session_state:
-    default_question = st.session_state.quick_question
-    del st.session_state.quick_question
+# Input
+lang_hint = ""
+if st.session_state.lang == "en":
+    lang_hint = " (Please respond in English)"
+elif st.session_state.lang == "yue":
+    lang_hint = " (請用廣東話粵語回答)"
 
 prompt = st.chat_input(t["input_placeholder"])
-
 if prompt:
     st.session_state.messages.append({"role": "user", "content": prompt})
-    with st.chat_message("user"):
-        st.markdown(prompt)
-
-    lang = st.session_state.get("lang", "zh")
-    lang_hint = ""
-    if lang == "en":
-        lang_hint = " (Please respond in English)"
-    elif lang == "yue":
-        lang_hint = " (請用廣東話粵語回答)"
-
-    question_with_hint = prompt + lang_hint
-
-    with st.chat_message("assistant"):
-        with st.spinner(t["thinking"]):
-            response = st.session_state.analyst.ask(question_with_hint)
-        st.markdown(response)
+    with st.spinner(t["thinking"]):
+        response = st.session_state.analyst.ask(prompt + lang_hint)
     st.session_state.messages.append({"role": "assistant", "content": response})
     st.rerun()
 
-st.markdown("")
-st.markdown(
-    f'<div class="osl-footer">{t["footer"]}</div>',
-    unsafe_allow_html=True,
-)
+# Footer
+st.markdown(f'<div class="term-foot">{t["footer"]}</div>', unsafe_allow_html=True)
