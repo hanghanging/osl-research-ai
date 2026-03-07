@@ -423,8 +423,9 @@ st.markdown('<div style="border-bottom:1px solid #00FF41;margin:14px 0 18px 0"><
 
 # Status bar + LLM mode indicator
 now_utc = datetime.now(timezone.utc).strftime("%H:%M:%S UTC")
-llm_mode = "LLM · GROQ" if st.session_state.analyst.llm_available else "RULE ENGINE"
-llm_color = "#00FF41" if st.session_state.analyst.llm_available else "#FF6600"
+provider = getattr(st.session_state.analyst, "provider", None)
+llm_mode = f"LLM · {provider}" if provider else ("LLM · ON" if st.session_state.analyst.llm_available else "RULE ENGINE")
+llm_color = "#00BFFF" if provider == "GEMINI" else ("#00FF41" if st.session_state.analyst.llm_available else "#FF6600")
 st.markdown(
     f'<div class="status-bar">'
     f'<span class="dot"></span>'

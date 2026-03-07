@@ -377,16 +377,35 @@ PERSONA: Senior desk analyst at an institutional crypto firm. Sharp, data-first,
         self.client = None
         self.model = None
         self.llm_available = False
+        self.provider = None
 
-        groq_key = os.environ.get("GROQ_API_KEY")
-        if groq_key and OpenAI:
+        # Priority 1: Google Gemini 2.0 Flash (best free, OpenAI-compatible)
+        gemini_key = os.environ.get("GOOGLE_API_KEY")
+        if gemini_key and OpenAI:
             try:
-                self.client = OpenAI(api_key=groq_key, base_url="https://api.groq.com/openai/v1")
-                self.model = "llama-3.3-70b-versatile"
+                self.client = OpenAI(
+                    api_key=gemini_key,
+                    base_url="https://generativelanguage.googleapis.com/v1beta/openai/"
+                )
+                self.model = "gemini-2.0-flash"
                 self.llm_available = True
+                self.provider = "GEMINI"
             except Exception:
                 pass
 
+        # Priority 2: Groq (Llama 3.3 70B)
+        if not self.llm_available:
+            groq_key = os.environ.get("GROQ_API_KEY")
+            if groq_key and OpenAI:
+                try:
+                    self.client = OpenAI(api_key=groq_key, base_url="https://api.groq.com/openai/v1")
+                    self.model = "llama-3.3-70b-versatile"
+                    self.llm_available = True
+                    self.provider = "GROQ"
+                except Exception:
+                    pass
+
+        # Priority 3: OpenAI
         if not self.llm_available:
             openai_key = os.environ.get("OPENAI_API_KEY")
             if openai_key and OpenAI:
@@ -394,6 +413,7 @@ PERSONA: Senior desk analyst at an institutional crypto firm. Sharp, data-first,
                     self.client = OpenAI(api_key=openai_key)
                     self.model = "gpt-4o-mini"
                     self.llm_available = True
+                    self.provider = "OPENAI"
                 except Exception:
                     pass
 
