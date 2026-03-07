@@ -121,10 +121,10 @@ html, body, .stApp { background: #000 !important; color: #00FF41 !important; }
     display:flex;flex-direction:column;align-items:center;
     justify-content:center;min-height:80vh;gap:0;
 }
-.auth-brand { font-size:11px;letter-spacing:5px;color:#00FF41;opacity:.4;margin-bottom:36px; }
-.auth-title { font-size:12px;letter-spacing:4px;color:#00FF41;opacity:.7;margin-bottom:52px; }
-.auth-label { font-size:9px;letter-spacing:3px;color:#333;margin-bottom:6px; }
-.auth-foot  { margin-top:52px;font-size:9px;letter-spacing:3px;color:#1a1a1a; }
+.auth-brand { font-size:15px;letter-spacing:6px;color:#00FF41;opacity:.4;margin-bottom:40px; }
+.auth-title { font-size:16px;letter-spacing:5px;color:#00FF41;opacity:.7;margin-bottom:56px; }
+.auth-label { font-size:13px;letter-spacing:3px;color:#555;margin-bottom:8px; }
+.auth-foot  { margin-top:52px;font-size:11px;letter-spacing:3px;color:#1a1a1a; }
 
 /* Top bar */
 .top-bar {
@@ -133,8 +133,8 @@ html, body, .stApp { background: #000 !important; color: #00FF41 !important; }
     border-bottom:1px solid #00FF41;
     padding-bottom:14px;margin-bottom:20px;
 }
-.brand-line-1 { font-size:10px;letter-spacing:4px;color:#00FF41;opacity:.45;margin-bottom:4px; }
-.brand-line-2 { font-size:13px;letter-spacing:2px;color:#00FF41;opacity:.75; }
+.brand-line-1 { font-size:13px;letter-spacing:5px;color:#00FF41;opacity:.45;margin-bottom:6px; }
+.brand-line-2 { font-size:18px;letter-spacing:3px;color:#00FF41;opacity:.8; }
 
 /* Lang buttons — flush right, uniform width */
 .lang-row { display:flex;gap:6px;align-items:center;justify-content:flex-end; }
@@ -142,7 +142,7 @@ html, body, .stApp { background: #000 !important; color: #00FF41 !important; }
 /* Status bar */
 .status-bar {
     display:flex;align-items:center;gap:12px;
-    font-size:9px;letter-spacing:2px;color:#00FF41;opacity:.4;
+    font-size:12px;letter-spacing:2px;color:#00FF41;opacity:.4;
     margin-bottom:18px;
 }
 .dot { width:5px;height:5px;border-radius:50%;background:#00FF41;
@@ -155,27 +155,27 @@ html, body, .stApp { background: #000 !important; color: #00FF41 !important; }
     gap:1px;background:#0d0d0d;border:1px solid #0d0d0d;
     margin-bottom:22px;
 }
-.mcell { background:#000;padding:14px 16px; }
-.mlabel { font-size:8px;letter-spacing:3px;color:#2a2a2a;margin-bottom:5px; }
-.mval  { font-size:17px;color:#00FF41; }
+.mcell { background:#000;padding:18px 20px; }
+.mlabel { font-size:11px;letter-spacing:3px;color:#2a2a2a;margin-bottom:7px; }
+.mval  { font-size:24px;color:#00FF41; }
 .mval.red { color:#FF3333; }
 .mval.dim { color:#555; }
-.msub  { font-size:8px;letter-spacing:1px;color:#333;margin-top:3px; }
+.msub  { font-size:11px;letter-spacing:1px;color:#333;margin-top:4px; }
 
 /* Chat messages */
 .msg-u {
-    border-left:2px solid #1a1a1a;padding:8px 14px;
-    margin-bottom:6px;font-size:12px;color:#555;
+    border-left:2px solid #1a1a1a;padding:10px 16px;
+    margin-bottom:8px;font-size:15px;color:#555;
 }
 .msg-u::before { content:"> ";color:#333; }
 .msg-a {
-    border-left:2px solid #00FF41;padding:10px 14px;
-    margin-bottom:18px;font-size:12px;color:#00FF41;
-    white-space:pre-wrap;line-height:1.75;
+    border-left:2px solid #00FF41;padding:12px 16px;
+    margin-bottom:20px;font-size:15px;color:#00FF41;
+    white-space:pre-wrap;line-height:1.8;
 }
 .sysout {
-    font-size:8px;letter-spacing:2px;color:#0a2a0a;
-    margin-bottom:8px;display:block;
+    font-size:10px;letter-spacing:2px;color:#0a2a0a;
+    margin-bottom:10px;display:block;
 }
 
 /* Input */
@@ -186,7 +186,7 @@ div[data-testid="stChatInput"] > div {
 div[data-testid="stChatInput"] textarea {
     background:#000 !important;color:#00FF41 !important;
     font-family:'Share Tech Mono',monospace !important;
-    font-size:13px !important;caret-color:#00FF41;
+    font-size:16px !important;caret-color:#00FF41;
 }
 div[data-testid="stChatInput"] button { color:#00FF41 !important;background:transparent !important; }
 
@@ -197,10 +197,10 @@ div[data-testid="stChatMessageContent"] { background:transparent !important;bord
 /* Streamlit buttons */
 .stButton > button {
     background:transparent !important;border:1px solid #1a1a1a !important;
-    color:#333 !important;border-radius:0 !important;
+    color:#444 !important;border-radius:0 !important;
     font-family:'Share Tech Mono',monospace !important;
-    font-size:9px !important;letter-spacing:2px !important;
-    padding:5px 10px !important;transition:all .15s !important;
+    font-size:12px !important;letter-spacing:2px !important;
+    padding:7px 12px !important;transition:all .15s !important;
     width:100% !important;
 }
 .stButton > button:hover { border-color:#00FF41 !important;color:#00FF41 !important; }
@@ -217,7 +217,7 @@ div[data-testid="stChatMessageContent"] { background:transparent !important;bord
 /* Footer */
 .term-foot {
     border-top:1px solid #0a0a0a;margin-top:28px;
-    padding-top:10px;font-size:8px;letter-spacing:2px;
+    padding-top:10px;font-size:11px;letter-spacing:2px;
     color:#1a1a1a;text-align:center;
 }
 
