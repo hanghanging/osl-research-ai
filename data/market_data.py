@@ -27,7 +27,7 @@ def safe(fn):
 
 def get_prices():
     try:
-        cb = float(fetch("https://api.coinbase.com/v2/prices/BTC-USD/spot")['data']['amount'])
+        cb = float(fetch("https://api.coinbase.com/v2/prices/BTC-USD/spot", timeout=8)['data']['amount'])
     except:
         cb = None
     try:
@@ -35,17 +35,14 @@ def get_prices():
     except:
         cg = None
     price = cb or cg or 0
-    # Try Binance first (may be blocked on Streamlit Cloud), fallback to Bybit
+    # Use Bybit as global reference (Binance is blocked on Streamlit Cloud AWS IPs — skip it)
     ref_price = None
     try:
-        ref_price = float(fetch("https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT")['price'])
+        ref_price = float(fetch("https://api.bybit.com/v5/market/tickers?category=spot&symbol=BTCUSDT", timeout=8)['result']['list'][0]['lastPrice'])
     except:
         pass
     if not ref_price:
-        try:
-            ref_price = float(fetch("https://api.bybit.com/v5/market/tickers?category=spot&symbol=BTCUSDT")['result']['list'][0]['lastPrice'])
-        except:
-            ref_price = price
+        ref_price = cg or price  # last resort fallback
     prem = (cb - ref_price) if cb and ref_price else 0
     return {"coinbase": cb or price, "binance": ref_price, "coingecko": cg, "price": price,
             "premium": prem, "premium_pct": prem / ref_price * 100 if ref_price else 0}
@@ -58,14 +55,7 @@ def get_fear_greed():
     return {"current": int(rows[0]['value']), "label": rows[0]['value_classification'], "history": history}
 
 def get_funding_rate():
-    # Try Binance fapi first, fallback to Bybit (Binance may be blocked on cloud)
-    try:
-        rows = fetch("https://fapi.binance.com/fapi/v1/fundingRate?symbol=BTCUSDT&limit=5")
-        history = [{"time": datetime.fromtimestamp(r['fundingTime'] / 1000, tz=timezone.utc).strftime('%m-%d %H:%M'),
-                    "rate": float(r['fundingRate']) * 100} for r in rows]
-        return {"current": history[-1]['rate'] if history else 0, "history": history, "source": "binance"}
-    except:
-        pass
+    # Binance fapi is blocked on Streamlit Cloud (AWS IPs) — go straight to Bybit
     # Bybit fallback
     try:
         d = fetch("https://api.bybit.com/v5/market/funding/history?category=linear&symbol=BTCUSDT&limit=5")
@@ -91,15 +81,7 @@ def get_funding_rate():
         return {"current": 0, "history": [], "source": "none"}
 
 def get_open_interest():
-    # Try Binance fapi first
-    try:
-        snap = fetch("https://fapi.binance.com/fapi/v1/openInterest?symbol=BTCUSDT")
-        hist = fetch("https://fapi.binance.com/futures/data/openInterestHist?symbol=BTCUSDT&period=1d&limit=7")
-        history = [{"date": datetime.fromtimestamp(r['timestamp'] / 1000, tz=timezone.utc).strftime('%m-%d'),
-                    "oi_btc": float(r['sumOpenInterest']), "oi_usd": float(r['sumOpenInterestValue'])} for r in hist]
-        return {"current_btc": float(snap['openInterest']), "history": history}
-    except:
-        pass
+    # Binance fapi blocked on Streamlit Cloud — use Bybit directly
     # Bybit fallback
     try:
         snap = fetch("https://api.bybit.com/v5/market/open-interest?category=linear&symbol=BTCUSDT&intervalTime=1h&limit=1")
@@ -113,12 +95,7 @@ def get_open_interest():
         return {"current_btc": 0, "history": []}
 
 def get_ls_ratio():
-    # Try Binance first, fallback to Bybit
-    try:
-        d = fetch("https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol=BTCUSDT&period=1h&limit=1")
-        return {"long_ratio": float(d[0]['longAccount']), "short_ratio": float(d[0]['shortAccount'])}
-    except:
-        pass
+    # Binance fapi blocked on Streamlit Cloud — use Bybit directly
     try:
         d = fetch("https://api.bybit.com/v5/market/account-ratio?category=linear&symbol=BTCUSDT&period=1h&limit=1")
         row = d['result']['list'][0]
