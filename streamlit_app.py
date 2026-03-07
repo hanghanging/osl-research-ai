@@ -4,15 +4,83 @@ from agent.analyst import OSLAnalyst, get_market_signal_summary
 
 st.set_page_config(page_title="OSL Research AI", page_icon="📊", layout="centered")
 
-if "messages" not in st.session_state:
-    st.session_state.messages = []
+if "authenticated" not in st.session_state:
+    st.session_state.authenticated = False
 
-if "analyst" not in st.session_state:
-    st.session_state.analyst = OSLAnalyst()
+try:
+    valid_codes = st.secrets["access_codes"]
+except:
+    valid_codes = ["OSL2026", "RESEARCH01", "ADAM2026"]
+
+if not st.session_state.authenticated:
+    st.markdown(
+        """
+        <style>
+        .auth-title {
+            font-size: 32px;
+            font-weight: 700;
+            text-align: center;
+            margin-bottom: 8px;
+        }
+        .auth-subtitle {
+            font-size: 16px;
+            color: #8899A6;
+            text-align: center;
+            margin-bottom: 32px;
+        }
+        .auth-divider {
+            text-align: center;
+            color: #2D3748;
+            margin: 24px 0;
+        }
+        .auth-footer {
+            text-align: center;
+            color: #66777F;
+            font-size: 12px;
+            margin-top: 32px;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.markdown(
+        '<div class="auth-title">📊 OSL Research AI</div>', unsafe_allow_html=True
+    )
+    st.markdown(
+        '<div class="auth-subtitle">市场智能 · 研究信号 · AI 驱动分析</div>',
+        unsafe_allow_html=True,
+    )
+    st.markdown('<div class="auth-divider">──────────────────────</div>')
+
+    st.markdown("**Access Code**")
+
+    with st.form("auth_form"):
+        code_input = st.text_input(
+            "Enter access code", type="password", label_visibility="collapsed"
+        )
+        submit_btn = st.form_submit_button("Submit")
+
+    st.markdown(
+        '<div class="auth-divider">──────────────────────</div>', unsafe_allow_html=True
+    )
+
+    if submit_btn:
+        if code_input in valid_codes:
+            st.session_state.authenticated = True
+            st.rerun()
+        else:
+            st.error("Invalid access code. Contact your OSL Research representative.")
+
+    st.markdown(
+        '<div class="auth-footer">This platform is restricted to invited users only.<br>Contact your OSL Research representative for access.</div>',
+        unsafe_allow_html=True,
+    )
+    st.stop()
 
 st.markdown(
     """
-<style>
+    <style>
     .header-title {
         font-size: 28px;
         font-weight: 700;
@@ -67,11 +135,21 @@ st.markdown(
         background: #2D3748;
         border-color: #0066CC;
     }
-</style>
-""",
+    .auth-badge {
+        background: #1A4731;
+        color: #4ADE80;
+        padding: 4px 12px;
+        border-radius: 16px;
+        font-size: 12px;
+        display: inline-block;
+    }
+    </style>
+    """,
     unsafe_allow_html=True,
 )
 
+st.markdown('<div class="auth-badge">✓ Authorized Access</div>', unsafe_allow_html=True)
+st.markdown('<div class="auth-badge">✓ Authorized Access</div>', unsafe_allow_html=True)
 st.markdown(
     '<div class="header-title">📊 OSL Research AI</div>', unsafe_allow_html=True
 )
@@ -83,6 +161,12 @@ st.markdown(
     '<div class="header-demo">Powered by OSL Research Infrastructure | Demo</div>',
     unsafe_allow_html=True,
 )
+
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+
+if "analyst" not in st.session_state:
+    st.session_state.analyst = OSLAnalyst()
 
 with st.spinner("Loading market data..."):
     signal = get_market_signal_summary()
