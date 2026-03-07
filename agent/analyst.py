@@ -429,19 +429,17 @@ Signal Reasoning: {reasoning[:300]}"""
 
     def _llm_response(self, question: str, signal: dict, market_ctx: str, history: List[Dict]) -> str:
         """Get conversational response from LLM with full context"""
-        # Build messages: system + history + current question
         messages = [
             {"role": "system", "content": self.SYSTEM_PROMPT + "\n\n" + market_ctx}
         ]
 
-        # Add conversation history (last 10 turns to keep context manageable)
-        for msg in history[-10:]:
+        # Add conversation history (last 6 turns to stay within rate limits)
+        for msg in history[-6:]:
             messages.append({
                 "role": msg["role"],
                 "content": msg["content"]
             })
 
-        # Add current question
         messages.append({"role": "user", "content": question})
 
         try:
@@ -449,8 +447,13 @@ Signal Reasoning: {reasoning[:300]}"""
                 model=self.model,
                 messages=messages,
                 temperature=0.7,
-                max_tokens=1000,
+                max_tokens=600,
             )
             return response.choices[0].message.content
         except Exception as e:
+            err = str(e)
+            # Rate limit — tell user clearly
+            if "rate_limit" in err.lower() or "429" in err:
+                return "⚠️ 请求频率过高，请稍等 10 秒后再试。（Groq 免费额度限制）"
+            # Fallback to rule-based
             return rule_based_response(question, signal)

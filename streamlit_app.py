@@ -505,10 +505,12 @@ for msg in st.session_state.messages:
 prompt = st.chat_input(t["input_placeholder"])
 if prompt:
     st.session_state.messages.append({"role": "user", "content": prompt})
-    # Pass conversation history for context-aware dialogue
-    history = st.session_state.messages[:-1]  # exclude current message
-    with st.spinner(t["thinking"]):
-        response = st.session_state.analyst.ask(prompt + lang_hint, history=history)
+    history = [m for m in st.session_state.messages[:-1]]
+    try:
+        with st.spinner(t["thinking"]):
+            response = st.session_state.analyst.ask(prompt + lang_hint, history=history)
+    except Exception as e:
+        response = f"⚠️ 出错了：{str(e)[:120]}"
     st.session_state.messages.append({"role": "assistant", "content": response})
     st.rerun()
 
