@@ -57,16 +57,35 @@ OPTIONS_INSIGHTS = {
 }
 
 
-def get_market_signal_summary() -> dict:
-    """Get real-time market signal data"""
-    signal = generate_signal("BTCUSDT")
-    return signal
+def _detect_topic(question: str) -> str:
+    """Detect the topic/intent of the user's question"""
+    q = question.lower()
+
+    if any(k in q for k in ["fear", "greed", "恐慌", "贪婪", "情绪", "sentiment", "恐懼", "貪婪", "情緒"]):
+        return "fear_greed"
+    if any(k in q for k in ["funding", "资金费率", "资金", "資金費率", "资金费", "fee"]):
+        return "funding"
+    if any(k in q for k in ["mvrv", "链上", "链上数据", "onchain", "on-chain", "鏈上"]):
+        return "onchain"
+    if any(k in q for k in ["dvol", "波动率", "期权", "options", "volatility", "vol", "波動率", "期權"]):
+        return "options"
+    if any(k in q for k in ["risk", "风险", "危险", "风险信号", "警告", "風險", "危險"]):
+        return "risk"
+    if any(k in q for k in ["bull", "bear", "看多", "看空", "做多", "做空", "方向", "趋势", "趨勢", "睇好", "睇淡"]):
+        return "direction"
+    if any(k in q for k in ["entry", "入场", "买入", "买点", "时机", "entry point", "入場", "買入", "時機"]):
+        return "entry"
+    if any(k in q for k in ["support", "resistance", "支撑", "压力", "位", "支撐", "壓力"]):
+        return "levels"
+    if any(k in q for k in ["summary", "overview", "总结", "总览", "概况", "briefing", "整体", "整體", "總結"]):
+        return "overview"
+
+    return "overview"  # default
 
 
 def rule_based_response(question: str, signal: dict) -> str:
-    """Generate natural language response using rule-based engine"""
+    """Generate question-aware natural language response"""
     data = signal.get("data", {})
-
     verdict = signal.get("verdict", "NEUTRAL")
     score_raw = signal.get("score_raw", 0)
     score = signal.get("score", "0/10")
@@ -79,9 +98,7 @@ def rule_based_response(question: str, signal: dict) -> str:
     fg = data.get("fear_greed", {})
     fg_value = fg.get("value", 50)
     fg_class = fg.get("value_classification", "Neutral")
-    sentiment_label_cn, sentiment_insight = SENTIMENT_MAP.get(
-        fg_class, ("中性", "市场情绪平稳")
-    )
+    sentiment_label_cn, sentiment_insight = SENTIMENT_MAP.get(fg_class, ("中性", "市场情绪平稳"))
 
     derivs = data.get("derivatives", {})
     funding_rate = derivs.get("funding_rate", 0) * 100
@@ -94,14 +111,8 @@ def rule_based_response(question: str, signal: dict) -> str:
     else:
         deriv_insight = DERIVATIVES_INSIGHTS["neutral"]
 
-    if long_ratio > 0.6:
-        deriv_insight += f" 多头仓位{long_ratio * 100:.0f}%过重。"
-    elif long_ratio < 0.4:
-        deriv_insight += f" 空头仓位{(1 - long_ratio) * 100:.0f}%较高。"
-
     onchain = data.get("onchain", {})
     mvrv = onchain.get("mvrv", 1.5)
-
     if mvrv < 1.0:
         onchain_insight = ONCHAIN_INSIGHTS["low"]
     elif mvrv < 1.5:
@@ -113,7 +124,6 @@ def rule_based_response(question: str, signal: dict) -> str:
 
     opts = data.get("options", {})
     dvol = opts.get("dvol", 50)
-
     if dvol >= 60:
         options_insight = OPTIONS_INSIGHTS["high"]
     elif dvol < 40:
@@ -121,32 +131,154 @@ def rule_based_response(question: str, signal: dict) -> str:
     else:
         options_insight = OPTIONS_INSIGHTS["neutral"]
 
-    reasoning_lines = [
-        line.strip()
-        for line in reasoning.split("\n")
-        if line.strip() and "综合评分" not in line
-    ][:3]
-    reasoning_text = (
-        "。".join(reasoning_lines) + "。" if reasoning_lines else "综合各维度数据分析。"
-    )
+    topic = _detect_topic(question)
 
-    response = f"""根据当前市场数据分析：
+    if topic == "fear_greed":
+        return f"""【市场情绪分析】
 
-【方向判断】
-当前 BTC 市场综合评分 {score}，信号显示{verdict_cn}，置信度 {confidence_pct:.0f}%。
+Fear & Greed 指数当前读数：{fg_value}（{sentiment_label_cn}）
 
-【数据支撑】
-• 市场情绪：Fear & Greed 指数 {fg_value}（{sentiment_label_cn}）—— {sentiment_insight}
-• 衍生品：资金费率 {funding_rate:.3f}% —— {deriv_insight}
-• 链上：MVRV {mvrv:.2f} —— {onchain_insight}
-• 期权结构：DVOL {dvol:.1f} —— {options_insight}
+{sentiment_insight}。
 
-【逻辑链】
+从历史数据看：
+• 指数 < 20 时往往是逆向买入窗口
+• 指数 > 80 时市场过热，回调概率上升
+• 当前 {fg_value} 处于{"低位区间，有逆向机会" if fg_value < 35 else "高位区间，需保持警惕" if fg_value > 65 else "中性区间，方向不明"}
+
+结合综合评分 {score}，当前市场偏向{verdict_cn}。
+
+⚠️ 情绪指标是辅助工具，需结合其他信号综合判断。"""
+
+    elif topic == "funding":
+        long_pct = long_ratio * 100
+        short_pct = (1 - long_ratio) * 100
+        return f"""【衍生品 · 资金费率分析】
+
+当前资金费率：{funding_rate:.4f}%
+多空持仓比：多头 {long_pct:.1f}% / 空头 {short_pct:.1f}%
+
+{deriv_insight}
+
+资金费率解读：
+• 正费率：多头支付空头 —— 多方主导，但高位需警惕清洗
+• 负费率：空头支付多头 —— 市场悲观，可能存在反弹触发点
+• 当前 {funding_rate:.4f}% 属于{"偏高，多头情绪过热" if funding_rate > 0.01 else "偏低/负值，空头主导" if funding_rate < -0.005 else "中性范围"}
+
+{"多头仓位集中，爆仓风险在上行时需关注。" if long_ratio > 0.6 else "空头仓位集中，若价格上行可能引发空头回补行情。" if long_ratio < 0.4 else "多空相对均衡，短期方向不明。"}
+
+⚠️ 以上分析不构成投资建议。"""
+
+    elif topic == "onchain":
+        return f"""【链上数据分析】
+
+MVRV 比率：{mvrv:.2f}
+
+{onchain_insight}
+
+MVRV 含义：
+• MVRV = 市值 / 已实现价值
+• < 1.0：持有者平均亏损，历史底部区间
+• 1.0 - 2.0：合理估值区间，长期持有者有适度盈利
+• > 3.5：市场过热，历史上往往接近周期顶部
+
+当前 MVRV {mvrv:.2f} 显示市场{"处于低估区间，历史上是机会区域" if mvrv < 1.0 else "估值合理，无明显极端信号" if mvrv < 2.0 else "偏高，需关注获利回吐压力" if mvrv < 3.5 else "处于历史高位，回调风险较大"}。
+
+结合当前综合评分 {score}，链上信号{verdict_cn}。
+
+⚠️ 链上数据反映长期趋势，短期价格波动需结合其他指标。"""
+
+    elif topic == "options":
+        return f"""【期权市场分析】
+
+当前 DVOL（BTC 隐含波动率）：{dvol:.1f}
+
+{options_insight}
+
+DVOL 解读：
+• DVOL > 80：市场高度不确定，常见于恐慌或重大事件前后
+• DVOL 40-60：正常波动水平
+• DVOL < 40：市场自满，往往是变盘前的平静
+
+当前 {dvol:.1f} 显示市场{"处于高波动状态，短期存在剧烈波动风险" if dvol >= 60 else "波动较低，市场可能过于平静，变盘风险积聚" if dvol < 40 else "波动处于正常范围"}。
+
+结合 Fear & Greed {fg_value}（{sentiment_label_cn}），整体市场情绪{verdict_cn}。
+
+⚠️ 期权波动率是市场情绪的前瞻指标，不代表价格方向。"""
+
+    elif topic == "risk":
+        risks = []
+        if fg_value > 75:
+            risks.append(f"• 极度贪婪（F&G={fg_value}）：市场情绪过热，历史上往往先于回调出现")
+        if fg_value < 20:
+            risks.append(f"• 极度恐慌（F&G={fg_value}）：短期波动剧烈，流动性风险上升")
+        if funding_rate > 0.02:
+            risks.append(f"• 高资金费率（{funding_rate:.4f}%）：多头成本高企，爆仓连锁风险")
+        if long_ratio > 0.65:
+            risks.append(f"• 多头仓位过重（{long_ratio*100:.0f}%）：单边行情容易触发踩踏")
+        if mvrv > 3.5:
+            risks.append(f"• MVRV 过高（{mvrv:.2f}）：长期投资者获利丰厚，获利回吐压力大")
+        if dvol > 70:
+            risks.append(f"• 高波动率（DVOL={dvol:.1f}）：期权市场预期剧烈波动")
+
+        if not risks:
+            risk_text = "• 当前各项风险指标未见明显异常\n• 市场处于相对平衡状态\n• 主要关注宏观事件和流动性变化"
+        else:
+            risk_text = "\n".join(risks)
+
+        return f"""【风险信号扫描】
+
+综合评分：{score} | 方向：{verdict_cn} | 置信度：{confidence_pct:.0f}%
+
+当前活跃风险信号：
+{risk_text}
+
+总体风险等级：{"🔴 高" if len(risks) >= 3 else "🟡 中等" if len(risks) >= 1 else "🟢 低"}
+
+⚠️ 风险评估基于实时指标，不构成投资建议。"""
+
+    elif topic == "entry":
+        return f"""【入场时机分析】
+
+综合评分：{score} | 信号：{verdict_cn} | 置信度：{confidence_pct:.0f}%
+
+当前入场条件评估：
+• 情绪面：F&G {fg_value}（{sentiment_label_cn}）—— {"情绪低迷，逆向机会窗口" if fg_value < 30 else "情绪中性，无明显优势" if fg_value < 60 else "情绪偏热，追高风险较大"}
+• 资金面：资金费率 {funding_rate:.4f}% —— {deriv_insight}
+• 估值面：MVRV {mvrv:.2f} —— {onchain_insight}
+
+{"当前多项指标显示低估信号，历史上属于较好的入场区间，但需注意风险管理。" if score_raw < -2 else "当前指标显示市场偏热，追高入场需谨慎，建议等待回调机会。" if score_raw > 3 else "当前市场处于中性区间，无明显入场优势或劣势，建议等待更清晰的信号。"}
+
+⚠️ 市场分析不代表入场建议，请结合自身风险承受能力决策。"""
+
+    else:  # overview / direction / default
+        reasoning_lines = [l.strip() for l in reasoning.split("\n") if l.strip() and "综合评分" not in l][:3]
+        reasoning_text = "。".join(reasoning_lines) + "。" if reasoning_lines else "综合各维度数据分析。"
+
+        return f"""【市场全景分析】
+
+综合评分：{score} | 方向：{verdict_cn} | 置信度：{confidence_pct:.0f}%
+
+核心数据：
+• 市场情绪  F&G {fg_value}（{sentiment_label_cn}）
+• 资金费率  {funding_rate:.4f}%
+• 链上估值  MVRV {mvrv:.2f}
+• 期权波动  DVOL {dvol:.1f}
+
+分析逻辑：
 {reasoning_text}
 
-⚠️ 以上分析仅供参考，不构成投资建议。"""
+可以继续追问：
+→ 「资金费率说明什么？」
+→ 「当前有哪些风险信号？」
+→ 「链上数据怎么看？」
 
-    return response
+⚠️ 以上分析不构成投资建议。"""
+
+
+def get_market_signal_summary() -> dict:
+    """Get real-time market signal data"""
+    signal = generate_signal("BTCUSDT")
+    return signal
 
 
 class OSLAnalyst:
