@@ -249,7 +249,7 @@ div[data-testid="stChatMessageContent"] { background:transparent !important;bord
 .term-foot {
     border-top:1px solid #0a0a0a;margin-top:28px;
     padding-top:10px;font-size:11px;letter-spacing:2px;
-    color:#1a1a1a;text-align:center;
+    color:#333;text-align:center;
 }
 
 /* Scrollbar */
