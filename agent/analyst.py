@@ -467,7 +467,7 @@ PERSONA: Senior desk analyst at an institutional crypto firm. Sharp, data-first,
             f"BTC=${btc:,.0f} | Signal:{composite} {note}\n"
             f"F&G:{fg.get('current','N/A')}/100({fg.get('label','')[:4]}) | Fund:{(fund.get('current') or 0):+.4f}% | OI:{(oi.get('current_btc') or 0):,.0f}BTC | L/S:{ls.get('long_ratio',0.5)*100:.0f}%L\n"
             f"MVRV:{mvrv.get('current','N/A')} | DVOL:{dvol.get('current','N/A')}(30dAvg:{dvol.get('avg30','N/A')}) | CBprem:{pri.get('premium_pct',0):+.3f}%\n"
-            f"Stable:${(stb.get('total',0) or 0)/1e9:.0f}B(WoW:{(stb.get('w_chg_pct',0) or 0):+.1f}%) | BTC-NQ:{corr:.2f if corr else 'N/A'}\n"
+            f"Stable:${(stb.get('total',0) or 0)/1e9:.0f}B(WoW:{(stb.get('w_chg_pct',0) or 0):+.1f}%) | BTC-NQ:{f'{corr:.2f}' if corr is not None else 'N/A'}\n"
             f"DXY:{f'{dxy:.2f}' if dxy else 'N/A'} | 10Y:{f'{tnx:.2f}%' if tnx else 'N/A'} | 2Y:{f'{t2y:.2f}%' if t2y else 'N/A'} | Spread:{spd} | VIX:{f'{vix:.1f}' if vix else 'N/A'}\n"
             f"Signals: {sig_lines}\n"
             f"[CITE THIS DATA ONLY. NO SPECULATION.]"
