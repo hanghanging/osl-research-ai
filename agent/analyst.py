@@ -418,75 +418,48 @@ PERSONA: Senior desk analyst at an institutional crypto firm. Sharp, data-first,
                     pass
 
     def _build_market_context(self, market_data: dict) -> str:
-        """Build rich LLM context from full 20+ factor dataset"""
+        """Compact market context — minimise tokens while preserving all key data"""
         raw = market_data.get("raw", {})
         signals = market_data.get("signals", {})
         composite = market_data.get("composite", "NEUTRAL")
         note = market_data.get("composite_note", "")
         btc = market_data.get("btc_price", 0)
 
-        fg = (raw.get("fear_greed") or {})
-        funding = (raw.get("funding") or {})
-        oi_data = (raw.get("oi") or {})
-        dvol_data = (raw.get("dvol") or {})
-        mvrv_data = (raw.get("mvrv") or {})
-        macro = (raw.get("macro") or {})
-        prices = (raw.get("prices") or {})
-        stable = (raw.get("stablecoin") or {})
-        corr = raw.get("corr")
-        onchain = (raw.get("onchain") or {})
-        ls = (raw.get("ls_ratio") or {})
+        fg    = (raw.get("fear_greed") or {})
+        fund  = (raw.get("funding") or {})
+        oi    = (raw.get("oi") or {})
+        dvol  = (raw.get("dvol") or {})
+        mvrv  = (raw.get("mvrv") or {})
+        mac   = (raw.get("macro") or {})
+        pri   = (raw.get("prices") or {})
+        stb   = (raw.get("stablecoin") or {})
+        ls    = (raw.get("ls_ratio") or {})
+        corr  = raw.get("corr")
 
-        lines = [
-            f"=== OSL RESEARCH LIVE MARKET DATA ({__import__('datetime').datetime.utcnow().strftime('%Y-%m-%d %H:%M UTC')}) ===",
-            f"COMPOSITE SIGNAL: {composite} | {note}",
-            f"BTC PRICE: ${btc:,.0f}",
-            "",
-            "[SENTIMENT]",
-            f"  Fear & Greed: {fg.get('current','N/A')}/100 ({fg.get('label','N/A')})",
-            "",
-            "[DERIVATIVES]",
-            f"  Funding Rate: {(funding.get('current') or 0):.4f}%",
-            f"  Open Interest: {(oi_data.get('current_btc') or 0):,.0f} BTC",
-            f"  Long/Short: {ls.get('long_ratio',0.5)*100:.1f}% long / {ls.get('short_ratio',0.5)*100:.1f}% short",
-            "",
-            "[VOLATILITY]",
-            f"  DVOL: {dvol_data.get('current','N/A')} | 30d Avg: {dvol_data.get('avg30','N/A')}",
-            "",
-            "[ON-CHAIN]",
-            f"  MVRV: {mvrv_data.get('current','N/A')}",
-            f"  Active Addresses: {(onchain.get('active_addr',{}) or {}).get('current','N/A')}",
-            "",
-            "[FLOWS]",
-            f"  Coinbase Premium: {prices.get('premium_pct',0):.3f}%",
-            f"  Stablecoin Supply: ${(stable.get('total',0) or 0)/1e9:.1f}B (WoW: {(stable.get('w_chg_pct',0) or 0):+.2f}%)",
-        ]
+        def v(d, k, fmt=None):
+            x = d.get(k) if d else None
+            if x is None: return "N/A"
+            return (fmt % x) if fmt else str(x)
 
-        if macro:
-            dxy = (macro.get("dxy") or {}).get("current")
-            vix = (macro.get("vix") or {}).get("current")
-            tnx = (macro.get("tnx") or {}).get("current")
-            tsy2y = (macro.get("tsy2y") or {}).get("current")
-            gold = (macro.get("gold") or {}).get("current")
-            spx = (macro.get("spx") or {}).get("current")
-            spread = (tnx - tsy2y) if tnx and tsy2y else None
-            lines += [
-                "",
-                "[MACRO]",
-                f"  DXY: {f'{dxy:.2f}' if dxy else 'N/A'}",
-                f"  10Y: {f'{tnx:.3f}%' if tnx else 'N/A'} | 2Y: {f'{tsy2y:.3f}%' if tsy2y else 'N/A'} | Spread: {f'{spread:+.3f}%' if spread else 'N/A'}",
-                f"  VIX: {f'{vix:.1f}' if vix else 'N/A'} | SPX: {f'{spx:,.0f}' if spx else 'N/A'} | Gold: {f'${gold:,.0f}' if gold else 'N/A'}",
-            ]
+        dxy = ((mac.get("dxy") or {}).get("current"))
+        tnx = ((mac.get("tnx") or {}).get("current"))
+        t2y = ((mac.get("tsy2y") or {}).get("current"))
+        vix = ((mac.get("vix") or {}).get("current"))
+        spd = f"{tnx-t2y:+.2f}%" if tnx and t2y else "N/A"
 
-        if corr is not None:
-            lines.append(f"  BTC-NASDAQ 30d Correlation: {corr:.3f}")
+        sig_lines = " | ".join(f"{e} {k}:{ns.split(chr(32))[0]}" for k,(e,ns) in list(signals.items())[:8])
 
-        lines += ["", "[SIGNALS]"]
-        for k, (emoji, note_s) in signals.items():
-            lines.append(f"  {emoji} {k}: {note_s}")
-
-        lines.append("=== USE ONLY THIS DATA. NO SPECULATION BEYOND IT. ===")
-        return "\n".join(lines)
+        ctx = (
+            f"[OSL RESEARCH {__import__('datetime').datetime.utcnow().strftime('%Y-%m-%d %H:%M UTC')}]\n"
+            f"BTC=${btc:,.0f} | Signal:{composite} {note}\n"
+            f"F&G:{fg.get('current','N/A')}/100({fg.get('label','')[:4]}) | Fund:{(fund.get('current') or 0):+.4f}% | OI:{(oi.get('current_btc') or 0):,.0f}BTC | L/S:{ls.get('long_ratio',0.5)*100:.0f}%L\n"
+            f"MVRV:{mvrv.get('current','N/A')} | DVOL:{dvol.get('current','N/A')}(30dAvg:{dvol.get('avg30','N/A')}) | CBprem:{pri.get('premium_pct',0):+.3f}%\n"
+            f"Stable:${(stb.get('total',0) or 0)/1e9:.0f}B(WoW:{(stb.get('w_chg_pct',0) or 0):+.1f}%) | BTC-NQ:{corr:.2f if corr else 'N/A'}\n"
+            f"DXY:{f'{dxy:.2f}' if dxy else 'N/A'} | 10Y:{f'{tnx:.2f}%' if tnx else 'N/A'} | 2Y:{f'{t2y:.2f}%' if t2y else 'N/A'} | Spread:{spd} | VIX:{f'{vix:.1f}' if vix else 'N/A'}\n"
+            f"Signals: {sig_lines}\n"
+            f"[CITE THIS DATA ONLY. NO SPECULATION.]"
+        )
+        return ctx
 
     def ask(self, question: str, history: List[Dict] = None) -> str:
         try:
@@ -525,20 +498,24 @@ PERSONA: Senior desk analyst at an institutional crypto firm. Sharp, data-first,
 
         messages.append({"role": "user", "content": question})
 
-        try:
-            response = self.client.chat.completions.create(
-                model=self.model,
-                messages=messages,
-                temperature=0.7,
-                max_tokens=600,
-            )
-            return response.choices[0].message.content
-        except Exception as e:
-            err = str(e)
-            if "rate_limit" in err.lower() or "429" in err:
-                return f"⚠️ 請求頻率過高，請稍等 10 秒後再試。（{self.provider or 'LLM'} 免費額度限制）"
-            # Surface the actual error for debugging
-            import streamlit as st
-            st.warning(f"[{self.provider}] LLM error: {err[:200]}", icon="⚠️")
-            from mcp_server.tools.signal import generate_signal
-            return rule_based_response(question, generate_signal("BTCUSDT"))
+        import time as _time
+        for attempt in range(2):
+            try:
+                response = self.client.chat.completions.create(
+                    model=self.model,
+                    messages=messages,
+                    temperature=0.7,
+                    max_tokens=500,
+                )
+                return response.choices[0].message.content
+            except Exception as e:
+                err = str(e)
+                if ("rate_limit" in err.lower() or "429" in err) and attempt == 0:
+                    _time.sleep(5)
+                    continue
+                if "rate_limit" in err.lower() or "429" in err:
+                    return f"⚠️ {self.provider or 'LLM'} 配額暫時到限，稍後重試或等待配額重置。（免費層每日限制）"
+                import streamlit as st
+                st.warning(f"[{self.provider}] {err[:200]}", icon="⚠️")
+                from mcp_server.tools.signal import generate_signal
+                return rule_based_response(question, generate_signal("BTCUSDT"))
