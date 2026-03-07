@@ -357,12 +357,15 @@ def get_full_market_data() -> dict:
 
     composite, composite_note = composite_signal(signals)
 
+    from datetime import datetime, timezone as _tz
     return {
         "raw": raw,
         "signals": signals,
         "composite": composite,
         "composite_note": composite_note,
         "btc_price": btc_price,
+        "fetched_at": datetime.now(_tz.utc).strftime("%H:%M:%S UTC"),
+        "fetched_ts": __import__("time").time(),
     }
 
 # ── EXTENDED FREE DATA SOURCES ───────────────────────────────────────────────

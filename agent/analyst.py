@@ -371,7 +371,13 @@ YOUR DATA TOOLKIT (always available, always cite these):
 - BTC-NASDAQ 30d Correlation: macro vs crypto-native drivers
 - Active Addresses: on-chain network usage
 
-PERSONA: Senior desk analyst at an institutional crypto firm. Sharp, data-first, zero tolerance for speculation without data backing."""
+PERSONA: Senior desk analyst at an institutional crypto firm. Sharp, data-first, zero tolerance for speculation without data backing.
+
+ALWAYS end your response with a single line formatted exactly as:
+`▸ 交易員摘要：[5-10字判斷]`
+Example: `▸ 交易員摘要：謹慎觀望，等待方向確認`
+Or in English: `▸ Trader Summary: Cautious — await confirmation`
+Match the language of the user's question."""
 
     def __init__(self):
         self.client = None
@@ -500,42 +506,81 @@ PERSONA: Senior desk analyst at an institutional crypto firm. Sharp, data-first,
         )
         return ctx
 
-    def ask(self, question: str, history: List[Dict] = None) -> str:
+    def _get_market_data(self):
         try:
             from data.market_data import get_full_market_data
-            market_data = get_full_market_data()
+            return get_full_market_data()
         except Exception:
             from mcp_server.tools.signal import generate_signal
             sig = generate_signal("BTCUSDT")
             d = sig.get("data", {})
-            market_data = {
+            return {
                 "raw": {"fear_greed": d.get("fear_greed"), "funding": {"current": d.get("derivatives", {}).get("funding_rate", 0) * 100}, "dvol": {"current": d.get("options", {}).get("dvol")}, "mvrv": {"current": d.get("onchain", {}).get("mvrv")}},
                 "signals": {}, "composite": sig.get("verdict", "NEUTRAL"),
                 "composite_note": sig.get("score", "0/10"), "btc_price": 0,
             }
 
-        market_ctx = self._build_market_context(market_data)
+    def _build_messages(self, question: str, market_ctx: str, history: List[Dict], position_context: str = "") -> list:
+        sys_content = self.SYSTEM_PROMPT + "\n\n" + market_ctx
+        if position_context:
+            sys_content += f"\n\n[USER POSITION CONTEXT]\n{position_context}\n[Consider this position when answering]"
+        messages = [{"role": "system", "content": sys_content}]
+        for msg in history[-6:]:
+            messages.append({"role": msg["role"], "content": msg["content"]})
+        messages.append({"role": "user", "content": question})
+        return messages
 
+    def ask(self, question: str, history: List[Dict] = None, position_context: str = "") -> str:
+        market_data = self._get_market_data()
+        market_ctx = self._build_market_context(market_data)
         if self.llm_available:
-            return self._llm_response(question, market_data, market_ctx, history or [])
+            return self._llm_response(question, market_data, market_ctx, history or [], position_context)
         else:
             from mcp_server.tools.signal import generate_signal
             return rule_based_response(question, generate_signal("BTCUSDT"))
 
-    def _llm_response(self, question: str, market_data: dict, market_ctx: str, history: List[Dict]) -> str:
+    def ask_stream(self, question: str, history: List[Dict] = None, position_context: str = ""):
+        """Generator: yields response tokens for streaming display"""
+        market_data = self._get_market_data()
+        market_ctx = self._build_market_context(market_data)
+        if not self.llm_available:
+            from mcp_server.tools.signal import generate_signal
+            yield rule_based_response(question, generate_signal("BTCUSDT"))
+            return
+        messages = self._build_messages(question, market_ctx, history or [], position_context)
+        models_to_try = [self.model]
+        if hasattr(self, 'fallback_model') and self.fallback_model:
+            models_to_try.append(self.fallback_model)
+        import time as _t
+        for attempt, model in enumerate(models_to_try):
+            try:
+                stream = self.client.chat.completions.create(
+                    model=model, messages=messages, temperature=0.7,
+                    max_tokens=500, stream=True,
+                )
+                collected = ""
+                for chunk in stream:
+                    delta = chunk.choices[0].delta.content if chunk.choices else None
+                    if delta:
+                        collected += delta
+                        yield delta
+                if collected:
+                    return
+            except Exception as e:
+                err = str(e)
+                if "rate_limit" in err.lower() or "429" in err:
+                    if attempt < len(models_to_try) - 1:
+                        _t.sleep(3); continue
+                    yield f"\n⚠️ {self.provider or 'LLM'} 配額暫時到限，稍後重試。"
+                    return
+                if "404" in err and attempt < len(models_to_try) - 1:
+                    continue
+                yield f"\n⚠️ 服務暫時不可用，請稍後重試。"
+                return
+
+    def _llm_response(self, question: str, market_data: dict, market_ctx: str, history: List[Dict], position_context: str = "") -> str:
         """Get conversational response from LLM with full context"""
-        messages = [
-            {"role": "system", "content": self.SYSTEM_PROMPT + "\n\n" + market_ctx}
-        ]
-
-        # Add conversation history (last 6 turns to stay within rate limits)
-        for msg in history[-6:]:
-            messages.append({
-                "role": msg["role"],
-                "content": msg["content"]
-            })
-
-        messages.append({"role": "user", "content": question})
+        messages = self._build_messages(question, market_ctx, history, position_context)
 
         import time as _time
         models_to_try = [self.model]

@@ -467,15 +467,24 @@ _dvol = (_raw.get("dvol") or {})
 _mvrv = (_raw.get("mvrv") or {})
 _mac  = (_raw.get("macro") or {})
 _pri  = (_raw.get("prices") or {})
-_comp = (market_data or {}).get("composite", "NEUTRAL")
+_fetched_at = (market_data or {}).get("fetched_at", "--")
 
 fg_val   = _fg.get("current", "--")
 fg_cls   = _fg.get("label", "")
+fg_hist  = _fg.get("history", [])
+fg_prev  = fg_hist[1]["value"] if len(fg_hist) > 1 else None
 funding  = _fund.get("current") or 0
+fund_hist = _fund.get("history", [])
+fund_prev = fund_hist[-2]["rate"] if len(fund_hist) >= 2 else None
 dvol_v   = _dvol.get("current") or "--"
+dvol_avg = _dvol.get("avg30") or "--"
 mvrv_v   = _mvrv.get("current") or "--"
-dxy_v    = ((_mac.get("dxy") or {}).get("current") or "--")
-vix_v    = ((_mac.get("vix") or {}).get("current") or "--")
+mvrv_hist = (_raw.get("mvrv") or {}).get("history", [])
+mvrv_prev = mvrv_hist[-2]["mvrv"] if len(mvrv_hist) >= 2 else None
+dxy_cur  = ((_mac.get("dxy") or {}).get("current"))
+dxy_prev = ((_mac.get("dxy") or {}).get("prev"))
+vix_cur  = ((_mac.get("vix") or {}).get("current"))
+vix_prev = ((_mac.get("vix") or {}).get("prev"))
 cb_prem  = _pri.get("premium_pct") or 0
 btc_px   = get_btc_price()
 
@@ -485,33 +494,65 @@ def _c(val, lo=30, hi=70):
         return "red" if v <= lo else ("" if v >= hi else "dim")
     except: return "dim"
 
+def _arrow(cur, prev):
+    """Returns trend arrow + delta string"""
+    try:
+        c, p = float(cur), float(prev)
+        d = c - p
+        if abs(d) < 0.001 * max(abs(c), 1): return ""
+        arrow = "▲" if d > 0 else "▼"
+        color = "green" if d > 0 else "red"
+        return f'<span style="color:{color};font-size:11px"> {arrow}</span>'
+    except: return ""
+
+fg_arrow   = _arrow(fg_val, fg_prev) if fg_prev else ""
+fund_arrow = _arrow(funding, fund_prev) if fund_prev is not None else ""
+mvrv_arrow = _arrow(mvrv_v, mvrv_prev) if mvrv_prev else ""
+dxy_arrow  = _arrow(dxy_cur, dxy_prev) if dxy_prev else ""
+vix_arrow  = _arrow(vix_cur, vix_prev) if vix_prev else ""
+
 fg_color   = _c(fg_val)
 fund_color = "red" if funding > 0.05 else ("dim" if abs(funding) < 0.005 else "")
 mvrv_color = "red" if mvrv_v != "--" and float(mvrv_v) > 3.5 else ""
 dvol_color = "red" if dvol_v != "--" and float(dvol_v) > 70 else ""
-dxy_color  = "red" if dxy_v != "--" and float(dxy_v) > 104 else ""
-vix_color  = "red" if vix_v != "--" and float(vix_v) > 25 else ""
+dxy_color  = "red" if dxy_cur and float(dxy_cur) > 104 else ""
+vix_color  = "red" if vix_cur and float(vix_cur) > 25 else ""
 prem_color = "" if cb_prem > 0.05 else ("red" if cb_prem < -0.1 else "dim")
 
-dxy_disp  = f"{float(dxy_v):.2f}" if dxy_v != "--" else "--"
-vix_disp  = f"{float(vix_v):.1f}" if vix_v != "--" else "--"
+dxy_disp  = f"{float(dxy_cur):.2f}" if dxy_cur else "--"
+vix_disp  = f"{float(vix_cur):.1f}" if vix_cur else "--"
 mvrv_disp = f"{float(mvrv_v):.2f}" if mvrv_v != "--" else "--"
 dvol_disp = f"{float(dvol_v):.0f}" if dvol_v != "--" else "--"
 
 st.markdown(f"""
 <div class="mgrid">
-  <div class="mcell"><div class="mlabel">BTC / USD</div><div class="mval">{btc_px}</div><div class="msub">&nbsp;</div></div>
-  <div class="mcell"><div class="mlabel">FEAR &amp; GREED</div><div class="mval {fg_color}">{fg_val}</div><div class="msub">{fg_cls.upper()}</div></div>
-  <div class="mcell"><div class="mlabel">FUNDING RATE</div><div class="mval {fund_color}">{funding:+.4f}%</div><div class="msub">PERP</div></div>
-  <div class="mcell"><div class="mlabel">MVRV RATIO</div><div class="mval {mvrv_color}">{mvrv_disp}</div><div class="msub">ON-CHAIN</div></div>
+  <div class="mcell"><div class="mlabel">BTC / USD</div><div class="mval">{btc_px}</div><div class="msub">SPOT</div></div>
+  <div class="mcell"><div class="mlabel">FEAR &amp; GREED</div><div class="mval {fg_color}">{fg_val}{fg_arrow}</div><div class="msub">{fg_cls.upper()}</div></div>
+  <div class="mcell"><div class="mlabel">FUNDING RATE</div><div class="mval {fund_color}">{funding:+.4f}%{fund_arrow}</div><div class="msub">PERP</div></div>
+  <div class="mcell"><div class="mlabel">MVRV RATIO</div><div class="mval {mvrv_color}">{mvrv_disp}{mvrv_arrow}</div><div class="msub">ON-CHAIN</div></div>
 </div>
 <div class="mgrid" style="margin-top:8px">
-  <div class="mcell"><div class="mlabel">DXY</div><div class="mval {dxy_color}">{dxy_disp}</div><div class="msub">US DOLLAR</div></div>
-  <div class="mcell"><div class="mlabel">VIX</div><div class="mval {vix_color}">{vix_disp}</div><div class="msub">FEAR INDEX</div></div>
-  <div class="mcell"><div class="mlabel">DVOL</div><div class="mval {dvol_color}">{dvol_disp}</div><div class="msub">BTC IMPL VOL</div></div>
+  <div class="mcell"><div class="mlabel">DXY</div><div class="mval {dxy_color}">{dxy_disp}{dxy_arrow}</div><div class="msub">US DOLLAR</div></div>
+  <div class="mcell"><div class="mlabel">VIX</div><div class="mval {vix_color}">{vix_disp}{vix_arrow}</div><div class="msub">FEAR INDEX</div></div>
+  <div class="mcell"><div class="mlabel">DVOL</div><div class="mval {dvol_color}">{dvol_disp}</div><div class="msub">30D AVG {dvol_avg if dvol_avg != "--" else "--"}</div></div>
   <div class="mcell"><div class="mlabel">CB PREMIUM</div><div class="mval {prem_color}">{cb_prem:+.3f}%</div><div class="msub">US DEMAND</div></div>
 </div>
+<div style="text-align:right;font-size:10px;color:#333;margin-top:2px;font-family:'Share Tech Mono',monospace;">
+  DATA REFRESHED {_fetched_at} · AUTO-REFRESH 60s
+</div>
 """, unsafe_allow_html=True)
+
+# ── Position context sidebar ──
+with st.sidebar:
+    st.markdown('<div style="font-family:monospace;color:#00FF41;font-size:12px;margin-bottom:8px">▸ 持倉上下文</div>', unsafe_allow_html=True)
+    position_ctx = st.text_area(
+        "輸入你的持倉（可選）",
+        placeholder="例：多 2 BTC 均價 $65,000，止損 $61,000，目標 $72,000",
+        height=100,
+        key="position_ctx",
+        label_visibility="collapsed"
+    )
+    st.markdown('<div style="font-family:monospace;color:#555;font-size:10px">AI 回答時會考慮你的持倉</div>', unsafe_allow_html=True)
 
 # Store market_data in session for analyst
 st.session_state["market_data"] = market_data
@@ -539,14 +580,34 @@ for msg in st.session_state.messages:
 prompt = st.chat_input(t["input_placeholder"])
 if prompt:
     st.session_state.messages.append({"role": "user", "content": prompt})
+    st.markdown(f'<div class="msg-u">{prompt}</div>', unsafe_allow_html=True)
     history = [m for m in st.session_state.messages[:-1]]
+    pos_ctx = st.session_state.get("position_ctx", "")
+
+    # Streaming response
     try:
-        with st.spinner(t["thinking"]):
-            response = st.session_state.analyst.ask(prompt + lang_hint, history=history)
+        header_html = f'<div class="msg-a"><span class="sysout">{t["sys_output"]} ──────────────────────</span><br>'
+        st.markdown(header_html, unsafe_allow_html=True)
+        response_container = st.empty()
+        collected = ""
+        for token in st.session_state.analyst.ask_stream(prompt + lang_hint, history=history, position_context=pos_ctx):
+            collected += token
+            response_container.markdown(
+                f'<div style="color:#ccc;font-size:15px;line-height:1.6;white-space:pre-wrap">{collected}▌</div>',
+                unsafe_allow_html=True
+            )
+        response_container.markdown(
+            f'<div style="color:#ccc;font-size:15px;line-height:1.6;white-space:pre-wrap">{collected}</div>',
+            unsafe_allow_html=True
+        )
+        st.markdown('</div>', unsafe_allow_html=True)
+        response = collected if collected else "⚠️ 未獲得回答，請重試"
     except Exception as e:
         response = f"⚠️ 出错了：{str(e)[:120]}"
+        st.markdown(f'<div class="msg-a">{response}</div>', unsafe_allow_html=True)
+
     st.session_state.messages.append({"role": "assistant", "content": response})
-    st.rerun()
+
 
 # Footer
 st.markdown(f'<div class="term-foot">{t["footer"]}</div>', unsafe_allow_html=True)
