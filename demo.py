@@ -6,6 +6,7 @@ Market analysis via natural language input
 
 import sys
 from mcp_server.tools.signal import generate_signal, get_signal_summary
+from agent.analyst import OSLAnalyst
 
 
 def print_header():
@@ -72,22 +73,39 @@ def main():
     """Main CLI entry point"""
     print_header()
 
-    # Default question or use command line arg
-    question = "BTC 现在该看多还是看空？"
-    if len(sys.argv) > 1:
-        question = " ".join(sys.argv[1:])
+    analyst = OSLAnalyst()
+    print(f"LLM 模式: {analyst.llm_type}")
+    print("\n" + "-" * 60)
+    print("欢迎使用 OSL Research AI")
+    print("输入问题，按 Enter 获取分析（输入 q 退出）")
+    print("-" * 60)
 
-    # Run analysis
-    signal = analyze_market(question)
+    while True:
+        try:
+            question = input("\n你的问题: ").strip()
 
-    # Display results
-    result = format_output(signal)
+            if not question:
+                continue
 
-    print("\n" + "=" * 60)
-    print("✅ 分析完成")
-    print("=" * 60)
+            if question.lower() == "q":
+                print("\n感谢使用，再见！")
+                break
 
-    return result
+            print("[分析中...]")
+            print("-" * 40)
+
+            answer = analyst.ask(question)
+            print(answer)
+            print("-" * 40)
+
+        except KeyboardInterrupt:
+            print("\n\n感谢使用，再见！")
+            break
+        except Exception as e:
+            print(f"\n错误: {e}")
+            continue
+
+    return None
 
 
 if __name__ == "__main__":
