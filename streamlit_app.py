@@ -7,7 +7,7 @@ from agent.analyst import OSLAnalyst, get_market_signal_summary
 st.set_page_config(
     page_title="OSL Research Terminal",
     page_icon="⬛",
-    layout="wide",
+    layout="centered",
     initial_sidebar_state="collapsed"
 )
 
@@ -111,7 +111,28 @@ st.markdown("""
 html, body, .stApp { background: #000 !important; color: #00FF41 !important; }
 .stApp { font-family: 'Share Tech Mono', 'Courier New', monospace !important; }
 #MainMenu, footer, header, .stDeployButton { display: none !important; }
-.block-container { padding: 2rem 3rem 2rem 3rem !important; max-width: 1080px !important; }
+.block-container { padding: 2.5rem 2rem 6rem 2rem !important; max-width: 800px !important; }
+
+/* Scanline overlay — cyberpunk CRT effect */
+.stApp::after {
+    content:'';position:fixed;top:0;left:0;width:100vw;height:100vh;
+    background: repeating-linear-gradient(
+        0deg,
+        transparent,transparent 2px,
+        rgba(0,255,65,0.015) 2px,rgba(0,255,65,0.015) 4px
+    );
+    pointer-events:none;z-index:9999;
+}
+
+/* Neon glow on key text */
+@keyframes glow {
+    0%,100% { text-shadow: 0 0 6px #00FF41, 0 0 12px #00FF41; }
+    50%      { text-shadow: 0 0 2px #00FF41, 0 0 6px #00FF41; }
+}
+@keyframes flicker {
+    0%,95%,100% { opacity:1; }
+    96%,98% { opacity:.7; }
+}
 
 /* Matrix rain */
 #mx { position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:0;pointer-events:none;opacity:.05; }
@@ -134,7 +155,10 @@ html, body, .stApp { background: #000 !important; color: #00FF41 !important; }
     padding-bottom:14px;margin-bottom:20px;
 }
 .brand-line-1 { font-size:13px;letter-spacing:5px;color:#00FF41;opacity:.45;margin-bottom:6px; }
-.brand-line-2 { font-size:18px;letter-spacing:3px;color:#00FF41;opacity:.8; }
+.brand-line-2 {
+    font-size:20px;letter-spacing:3px;color:#00FF41;opacity:.9;
+    animation: glow 4s ease-in-out infinite, flicker 8s infinite;
+}
 
 /* Lang buttons — flush right, uniform width */
 .lang-row { display:flex;gap:6px;align-items:center;justify-content:flex-end; }
@@ -149,11 +173,13 @@ html, body, .stApp { background: #000 !important; color: #00FF41 !important; }
        animation:pulse 2s infinite;display:inline-block; }
 @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.2;transform:scale(.7)}}
 
-/* Metric grid */
+/* Metric grid — cyberpunk neon border glow */
 .mgrid {
     display:grid;grid-template-columns:repeat(4,1fr);
-    gap:1px;background:#0d0d0d;border:1px solid #0d0d0d;
+    gap:1px;background:#0d0d0d;
+    border:1px solid #0d0d0d;
     margin-bottom:22px;
+    box-shadow: 0 0 24px rgba(0,255,65,0.04);
 }
 .mcell { background:#000;padding:18px 20px; }
 .mlabel { font-size:11px;letter-spacing:3px;color:#2a2a2a;margin-bottom:7px; }
@@ -172,21 +198,24 @@ html, body, .stApp { background: #000 !important; color: #00FF41 !important; }
     border-left:2px solid #00FF41;padding:12px 16px;
     margin-bottom:20px;font-size:15px;color:#00FF41;
     white-space:pre-wrap;line-height:1.8;
+    box-shadow: -4px 0 16px rgba(0,255,65,0.1);
 }
 .sysout {
     font-size:10px;letter-spacing:2px;color:#0a2a0a;
     margin-bottom:10px;display:block;
 }
 
-/* Input */
+/* Input — centered, cyberpunk bracket decoration */
 div[data-testid="stChatInput"] > div {
     background:#000 !important;border:0 !important;
-    border-bottom:1px solid #1a1a1a !important;border-radius:0 !important;
+    border-bottom:1px solid #00FF41 !important;border-radius:0 !important;
+    box-shadow: 0 2px 16px rgba(0,255,65,0.08);
 }
 div[data-testid="stChatInput"] textarea {
     background:#000 !important;color:#00FF41 !important;
     font-family:'Share Tech Mono',monospace !important;
     font-size:16px !important;caret-color:#00FF41;
+    padding-left: 8px !important;
 }
 div[data-testid="stChatInput"] button { color:#00FF41 !important;background:transparent !important; }
 
