@@ -2,7 +2,7 @@ import streamlit as st
 import time
 import requests
 from datetime import datetime, timezone
-from agent.analyst import OSLAnalyst, get_market_signal_summary
+from agent.analyst import OSLAnalyst
 
 st.set_page_config(
     page_title="OSL Research Terminal",
@@ -437,53 +437,74 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# Metrics
+# Metrics — full 20+ factor pull
+@st.cache_data(ttl=60)
+def _load_market_data():
+    try:
+        from data.market_data import get_full_market_data
+        return get_full_market_data()
+    except Exception:
+        return None
+
 with st.spinner(""):
-    signal = get_market_signal_summary()
+    market_data = _load_market_data()
 
-data   = signal.get("data", {})
-fg     = data.get("fear_greed", {})
-derivs = data.get("derivatives", {})
-onchain= data.get("onchain", {})
+# Extract display values
+_raw = (market_data or {}).get("raw", {})
+_fg   = (_raw.get("fear_greed") or {})
+_fund = (_raw.get("funding") or {})
+_dvol = (_raw.get("dvol") or {})
+_mvrv = (_raw.get("mvrv") or {})
+_mac  = (_raw.get("macro") or {})
+_pri  = (_raw.get("prices") or {})
+_comp = (market_data or {}).get("composite", "NEUTRAL")
 
-fg_val  = fg.get("value", "--")
-fg_cls  = fg.get("value_classification", "")
-funding = derivs.get("funding_rate", 0) * 100
-mvrv    = onchain.get("mvrv", "--")
-btc_px  = get_btc_price()
+fg_val   = _fg.get("current", "--")
+fg_cls   = _fg.get("label", "")
+funding  = _fund.get("current") or 0
+dvol_v   = _dvol.get("current") or "--"
+mvrv_v   = _mvrv.get("current") or "--"
+dxy_v    = ((_mac.get("dxy") or {}).get("current") or "--")
+vix_v    = ((_mac.get("vix") or {}).get("current") or "--")
+cb_prem  = _pri.get("premium_pct") or 0
+btc_px   = get_btc_price()
 
-def _c(val, low=30, high=70):
-    if val == "--": return "dim"
-    v = float(val)
-    if v <= low: return "red"
-    if v >= high: return ""
-    return "dim"
+def _c(val, lo=30, hi=70):
+    try:
+        v = float(val)
+        return "red" if v <= lo else ("" if v >= hi else "dim")
+    except: return "dim"
 
-fg_color  = _c(fg_val)
-mvrv_color= "red" if mvrv != "--" and float(mvrv) > 3.5 else ""
-fund_color= "red" if funding > 0.05 else ""
+fg_color   = _c(fg_val)
+fund_color = "red" if funding > 0.05 else ("dim" if abs(funding) < 0.005 else "")
+mvrv_color = "red" if mvrv_v != "--" and float(mvrv_v) > 3.5 else ""
+dvol_color = "red" if dvol_v != "--" and float(dvol_v) > 70 else ""
+dxy_color  = "red" if dxy_v != "--" and float(dxy_v) > 104 else ""
+vix_color  = "red" if vix_v != "--" and float(vix_v) > 25 else ""
+prem_color = "" if cb_prem > 0.05 else ("red" if cb_prem < -0.1 else "dim")
+
+dxy_disp  = f"{float(dxy_v):.2f}" if dxy_v != "--" else "--"
+vix_disp  = f"{float(vix_v):.1f}" if vix_v != "--" else "--"
+mvrv_disp = f"{float(mvrv_v):.2f}" if mvrv_v != "--" else "--"
+dvol_disp = f"{float(dvol_v):.0f}" if dvol_v != "--" else "--"
 
 st.markdown(f"""
 <div class="mgrid">
-  <div class="mcell">
-    <div class="mlabel">BTC / USDT</div>
-    <div class="mval">{btc_px}</div>
-  </div>
-  <div class="mcell">
-    <div class="mlabel">FEAR &amp; GREED</div>
-    <div class="mval {fg_color}">{fg_val}</div>
-    <div class="msub">{fg_cls.upper()}</div>
-  </div>
-  <div class="mcell">
-    <div class="mlabel">FUNDING RATE</div>
-    <div class="mval {fund_color}">{funding:.3f}%</div>
-  </div>
-  <div class="mcell">
-    <div class="mlabel">MVRV RATIO</div>
-    <div class="mval {mvrv_color}">{mvrv}</div>
-  </div>
+  <div class="mcell"><div class="mlabel">BTC / USD</div><div class="mval">{btc_px}</div><div class="msub">&nbsp;</div></div>
+  <div class="mcell"><div class="mlabel">FEAR &amp; GREED</div><div class="mval {fg_color}">{fg_val}</div><div class="msub">{fg_cls.upper()}</div></div>
+  <div class="mcell"><div class="mlabel">FUNDING RATE</div><div class="mval {fund_color}">{funding:+.4f}%</div><div class="msub">PERP</div></div>
+  <div class="mcell"><div class="mlabel">MVRV RATIO</div><div class="mval {mvrv_color}">{mvrv_disp}</div><div class="msub">ON-CHAIN</div></div>
+</div>
+<div class="mgrid" style="margin-top:8px">
+  <div class="mcell"><div class="mlabel">DXY</div><div class="mval {dxy_color}">{dxy_disp}</div><div class="msub">US DOLLAR</div></div>
+  <div class="mcell"><div class="mlabel">VIX</div><div class="mval {vix_color}">{vix_disp}</div><div class="msub">FEAR INDEX</div></div>
+  <div class="mcell"><div class="mlabel">DVOL</div><div class="mval {dvol_color}">{dvol_disp}</div><div class="msub">BTC IMPL VOL</div></div>
+  <div class="mcell"><div class="mlabel">CB PREMIUM</div><div class="mval {prem_color}">{cb_prem:+.3f}%</div><div class="msub">US DEMAND</div></div>
 </div>
 """, unsafe_allow_html=True)
+
+# Store market_data in session for analyst
+st.session_state["market_data"] = market_data
 
 # Input — st.chat_input for continuous conversation
 lang_hint = ""

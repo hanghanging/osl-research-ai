@@ -356,11 +356,20 @@ HARD RULES — never break these:
 6. When asked about future outlook, frame it in terms of current signal direction + what would need to change — never fabricate price targets.
 
 YOUR DATA TOOLKIT (always available, always cite these):
-- Composite Signal Score (-10 to +10): market direction verdict
+- Composite Signal: overall market direction verdict with score
 - Fear & Greed Index (0-100): crowd sentiment
 - Perpetual Funding Rate: long/short positioning pressure
+- Open Interest: derivatives market size and trend
+- Long/Short Ratio: positioning skew
 - MVRV Ratio: on-chain valuation vs realized value
-- DVOL: options-implied volatility, market uncertainty
+- DVOL: options-implied volatility
+- Coinbase Premium: US institutional demand signal
+- Stablecoin Supply: dry powder / liquidity flow
+- DXY (US Dollar Index): macro headwind/tailwind
+- 10Y / 2Y Treasury Yields + Yield Curve Spread
+- VIX: traditional market fear gauge
+- BTC-NASDAQ 30d Correlation: macro vs crypto-native drivers
+- Active Addresses: on-chain network usage
 
 PERSONA: Senior desk analyst at an institutional crypto firm. Sharp, data-first, zero tolerance for speculation without data backing."""
 
@@ -369,20 +378,15 @@ PERSONA: Senior desk analyst at an institutional crypto firm. Sharp, data-first,
         self.model = None
         self.llm_available = False
 
-        # Priority 1: Groq (free, fast, llama-3)
         groq_key = os.environ.get("GROQ_API_KEY")
         if groq_key and OpenAI:
             try:
-                self.client = OpenAI(
-                    api_key=groq_key,
-                    base_url="https://api.groq.com/openai/v1"
-                )
+                self.client = OpenAI(api_key=groq_key, base_url="https://api.groq.com/openai/v1")
                 self.model = "llama-3.3-70b-versatile"
                 self.llm_available = True
             except Exception:
                 pass
 
-        # Priority 2: OpenAI
         if not self.llm_available:
             openai_key = os.environ.get("OPENAI_API_KEY")
             if openai_key and OpenAI:
@@ -393,57 +397,100 @@ PERSONA: Senior desk analyst at an institutional crypto firm. Sharp, data-first,
                 except Exception:
                     pass
 
-    def _build_market_context(self, signal: dict) -> str:
-        """Format real-time market data as context for LLM"""
-        data = signal.get("data", {})
-        verdict = signal.get("verdict", "NEUTRAL")
-        score = signal.get("score", "0/10")
-        confidence = signal.get("confidence", 0.5)
-        reasoning = signal.get("reasoning", "")
+    def _build_market_context(self, market_data: dict) -> str:
+        """Build rich LLM context from full 20+ factor dataset"""
+        raw = market_data.get("raw", {})
+        signals = market_data.get("signals", {})
+        composite = market_data.get("composite", "NEUTRAL")
+        note = market_data.get("composite_note", "")
+        btc = market_data.get("btc_price", 0)
 
-        fg = data.get("fear_greed", {})
-        derivs = data.get("derivatives", {})
-        onchain = data.get("onchain", {})
-        opts = data.get("options", {})
+        fg = (raw.get("fear_greed") or {})
+        funding = (raw.get("funding") or {})
+        oi_data = (raw.get("oi") or {})
+        dvol_data = (raw.get("dvol") or {})
+        mvrv_data = (raw.get("mvrv") or {})
+        macro = (raw.get("macro") or {})
+        prices = (raw.get("prices") or {})
+        stable = (raw.get("stablecoin") or {})
+        corr = raw.get("corr")
+        onchain = (raw.get("onchain") or {})
+        ls = (raw.get("ls_ratio") or {})
 
-        funding = derivs.get("funding_rate", 0) * 100
-        long_ratio = derivs.get("long_ratio", 0.5) * 100
-        mvrv = onchain.get("mvrv", "N/A")
-        dvol = opts.get("dvol", "N/A")
-        fg_val = fg.get("value", "N/A")
-        fg_cls = fg.get("value_classification", "N/A")
+        lines = [
+            f"=== OSL RESEARCH LIVE MARKET DATA ({__import__('datetime').datetime.utcnow().strftime('%Y-%m-%d %H:%M UTC')}) ===",
+            f"COMPOSITE SIGNAL: {composite} | {note}",
+            f"BTC PRICE: ${btc:,.0f}",
+            "",
+            "[SENTIMENT]",
+            f"  Fear & Greed: {fg.get('current','N/A')}/100 ({fg.get('label','N/A')})",
+            "",
+            "[DERIVATIVES]",
+            f"  Funding Rate: {(funding.get('current') or 0):.4f}%",
+            f"  Open Interest: {(oi_data.get('current_btc') or 0):,.0f} BTC",
+            f"  Long/Short: {ls.get('long_ratio',0.5)*100:.1f}% long / {ls.get('short_ratio',0.5)*100:.1f}% short",
+            "",
+            "[VOLATILITY]",
+            f"  DVOL: {dvol_data.get('current','N/A')} | 30d Avg: {dvol_data.get('avg30','N/A')}",
+            "",
+            "[ON-CHAIN]",
+            f"  MVRV: {mvrv_data.get('current','N/A')}",
+            f"  Active Addresses: {(onchain.get('active_addr',{}) or {}).get('current','N/A')}",
+            "",
+            "[FLOWS]",
+            f"  Coinbase Premium: {prices.get('premium_pct',0):.3f}%",
+            f"  Stablecoin Supply: ${(stable.get('total',0) or 0)/1e9:.1f}B (WoW: {(stable.get('w_chg_pct',0) or 0):+.2f}%)",
+        ]
 
-        return f"""
-=== LIVE MARKET DATA ({__import__('datetime').datetime.utcnow().strftime('%Y-%m-%d %H:%M UTC')}) ===
-COMPOSITE SIGNAL: {verdict} | SCORE: {score} | CONFIDENCE: {confidence*100:.0f}%
-FEAR & GREED: {fg_val}/100 — {fg_cls}
-FUNDING RATE: {funding:.4f}% (positive = longs paying, negative = shorts paying)
-LONG/SHORT RATIO: {long_ratio:.1f}% long / {100-long_ratio:.1f}% short
-MVRV RATIO: {mvrv} (>3.5 = overvalued, <1.0 = undervalued)
-DVOL (implied vol): {dvol}
-SIGNAL LOGIC: {reasoning[:400]}
-=== USE THIS DATA. DO NOT SPECULATE BEYOND IT. ==="""
+        if macro:
+            dxy = (macro.get("dxy") or {}).get("current")
+            vix = (macro.get("vix") or {}).get("current")
+            tnx = (macro.get("tnx") or {}).get("current")
+            tsy2y = (macro.get("tsy2y") or {}).get("current")
+            gold = (macro.get("gold") or {}).get("current")
+            spx = (macro.get("spx") or {}).get("current")
+            spread = (tnx - tsy2y) if tnx and tsy2y else None
+            lines += [
+                "",
+                "[MACRO]",
+                f"  DXY: {f'{dxy:.2f}' if dxy else 'N/A'}",
+                f"  10Y: {f'{tnx:.3f}%' if tnx else 'N/A'} | 2Y: {f'{tsy2y:.3f}%' if tsy2y else 'N/A'} | Spread: {f'{spread:+.3f}%' if spread else 'N/A'}",
+                f"  VIX: {f'{vix:.1f}' if vix else 'N/A'} | SPX: {f'{spx:,.0f}' if spx else 'N/A'} | Gold: {f'${gold:,.0f}' if gold else 'N/A'}",
+            ]
+
+        if corr is not None:
+            lines.append(f"  BTC-NASDAQ 30d Correlation: {corr:.3f}")
+
+        lines += ["", "[SIGNALS]"]
+        for k, (emoji, note_s) in signals.items():
+            lines.append(f"  {emoji} {k}: {note_s}")
+
+        lines.append("=== USE ONLY THIS DATA. NO SPECULATION BEYOND IT. ===")
+        return "\n".join(lines)
 
     def ask(self, question: str, history: List[Dict] = None) -> str:
-        """
-        Process question with full conversation history for natural dialogue
+        try:
+            from data.market_data import get_full_market_data
+            market_data = get_full_market_data()
+        except Exception:
+            from mcp_server.tools.signal import generate_signal
+            sig = generate_signal("BTCUSDT")
+            d = sig.get("data", {})
+            market_data = {
+                "raw": {"fear_greed": d.get("fear_greed"), "funding": {"current": d.get("derivatives", {}).get("funding_rate", 0) * 100}, "dvol": {"current": d.get("options", {}).get("dvol")}, "mvrv": {"current": d.get("onchain", {}).get("mvrv")}},
+                "signals": {}, "composite": sig.get("verdict", "NEUTRAL"),
+                "composite_note": sig.get("score", "0/10"), "btc_price": 0,
+            }
 
-        Args:
-            question: Current user question
-            history: List of previous {'role': 'user'/'assistant', 'content': ...}
-
-        Returns:
-            Natural language analyst response
-        """
-        signal = get_market_signal_summary()
-        market_ctx = self._build_market_context(signal)
+        market_ctx = self._build_market_context(market_data)
 
         if self.llm_available:
-            return self._llm_response(question, signal, market_ctx, history or [])
+            return self._llm_response(question, market_data, market_ctx, history or [])
         else:
-            return rule_based_response(question, signal)
+            from mcp_server.tools.signal import generate_signal
+            return rule_based_response(question, generate_signal("BTCUSDT"))
 
-    def _llm_response(self, question: str, signal: dict, market_ctx: str, history: List[Dict]) -> str:
+    def _llm_response(self, question: str, market_data: dict, market_ctx: str, history: List[Dict]) -> str:
         """Get conversational response from LLM with full context"""
         messages = [
             {"role": "system", "content": self.SYSTEM_PROMPT + "\n\n" + market_ctx}
@@ -468,8 +515,7 @@ SIGNAL LOGIC: {reasoning[:400]}
             return response.choices[0].message.content
         except Exception as e:
             err = str(e)
-            # Rate limit — tell user clearly
             if "rate_limit" in err.lower() or "429" in err:
                 return "⚠️ 请求频率过高，请稍等 10 秒后再试。（Groq 免费额度限制）"
-            # Fallback to rule-based
-            return rule_based_response(question, signal)
+            from mcp_server.tools.signal import generate_signal
+            return rule_based_response(question, generate_signal("BTCUSDT"))
