@@ -1,4 +1,5 @@
 import streamlit as st
+import os
 import time
 import requests
 from datetime import datetime, timezone
@@ -99,6 +100,13 @@ for k, v in [
 ]:
     if k not in st.session_state:
         st.session_state[k] = v
+
+# Force analyst re-init if GOOGLE_API_KEY now available but not using Gemini
+if "analyst" in st.session_state:
+    _current_provider = getattr(st.session_state.analyst, "provider", None)
+    _has_gemini_key = bool(os.environ.get("GOOGLE_API_KEY"))
+    if _has_gemini_key and _current_provider != "GEMINI":
+        del st.session_state["analyst"]  # force re-init with Gemini
 
 if "analyst" not in st.session_state:
     # Inject API keys from Streamlit secrets if available

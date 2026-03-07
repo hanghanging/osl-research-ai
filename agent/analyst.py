@@ -536,6 +536,9 @@ PERSONA: Senior desk analyst at an institutional crypto firm. Sharp, data-first,
         except Exception as e:
             err = str(e)
             if "rate_limit" in err.lower() or "429" in err:
-                return "⚠️ 请求频率过高，请稍等 10 秒后再试。（Groq 免费额度限制）"
+                return f"⚠️ 請求頻率過高，請稍等 10 秒後再試。（{self.provider or 'LLM'} 免費額度限制）"
+            # Surface the actual error for debugging
+            import streamlit as st
+            st.warning(f"[{self.provider}] LLM error: {err[:200]}", icon="⚠️")
             from mcp_server.tools.signal import generate_signal
             return rule_based_response(question, generate_signal("BTCUSDT"))
