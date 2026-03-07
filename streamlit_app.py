@@ -114,7 +114,7 @@ st.markdown("""
 html, body, .stApp { background: #000 !important; color: #00FF41 !important; }
 .stApp { font-family: 'Share Tech Mono', 'Courier New', monospace !important; }
 #MainMenu, footer, header, .stDeployButton { display: none !important; }
-.block-container { padding: 2.5rem 2rem 2rem 2rem !important; max-width: 800px !important; }
+.block-container { padding: 2.5rem 2rem 5rem 2rem !important; max-width: 800px !important; }
 
 /* Scanline overlay — cyberpunk CRT effect */
 .stApp::after {
@@ -474,31 +474,12 @@ st.markdown(f"""
 </div>
 """, unsafe_allow_html=True)
 
-# Input — placed right after metrics, before chat history
+# Input — st.chat_input for continuous conversation
 lang_hint = ""
 if st.session_state.lang == "en":
     lang_hint = " (Please respond in English)"
 elif st.session_state.lang == "yue":
     lang_hint = " (請用廣東話粵語回答)"
-
-with st.form("query_form", clear_on_submit=True):
-    prompt = st.text_input(
-        "",
-        placeholder=t["input_placeholder"],
-        label_visibility="collapsed",
-    )
-    submitted = st.form_submit_button("▶  " + t["input_label"])
-
-if submitted and prompt:
-    st.session_state.messages.append({"role": "user", "content": prompt})
-    with st.spinner(t["thinking"]):
-        response = st.session_state.analyst.ask(prompt + lang_hint)
-    st.session_state.messages.append({"role": "assistant", "content": response})
-    st.rerun()
-
-# Divider
-if st.session_state.messages:
-    st.markdown('<div style="border-top:1px solid #0d0d0d;margin:20px 0 16px 0"></div>', unsafe_allow_html=True)
 
 # Chat history
 for msg in st.session_state.messages:
@@ -512,6 +493,14 @@ for msg in st.session_state.messages:
             f'</div>',
             unsafe_allow_html=True,
         )
+
+prompt = st.chat_input(t["input_placeholder"])
+if prompt:
+    st.session_state.messages.append({"role": "user", "content": prompt})
+    with st.spinner(t["thinking"]):
+        response = st.session_state.analyst.ask(prompt + lang_hint)
+    st.session_state.messages.append({"role": "assistant", "content": response})
+    st.rerun()
 
 # Footer
 st.markdown(f'<div class="term-foot">{t["footer"]}</div>', unsafe_allow_html=True)
