@@ -310,11 +310,23 @@ if not st.session_state.boot_done:
 # ─── LIVE BTC PRICE ────────────────────────────────────────────────────────────
 @st.cache_data(ttl=30)
 def get_btc_price():
+    # Try CoinGecko first (no API key, no geo-block)
     try:
         r = requests.get(
-            "https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT", timeout=5
+            "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd",
+            timeout=8,
         )
-        return f"${float(r.json()['price']):,.0f}"
+        price = r.json()["bitcoin"]["usd"]
+        return f"${price:,.0f}"
+    except Exception:
+        pass
+    # Fallback: Coinbase
+    try:
+        r = requests.get(
+            "https://api.coinbase.com/v2/prices/BTC-USD/spot", timeout=8
+        )
+        price = float(r.json()["data"]["amount"])
+        return f"${price:,.0f}"
     except Exception:
         return "N/A"
 
