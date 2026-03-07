@@ -226,8 +226,25 @@ div[data-testid="stChatInput"] button { color:#00FF41 !important;background:tran
 div[data-testid="stChatMessage"] { background:transparent !important;padding:0 !important; }
 div[data-testid="stChatMessageContent"] { background:transparent !important;border:none !important;padding:0 !important; }
 
-/* Streamlit buttons */
+/* ── Lang switcher: segmented control ── */
 .stButton > button {
+    background: #000 !important;
+    border: 1px solid #1a1a1a !important;
+    color: #333 !important;
+    border-radius: 0 !important;
+    font-family: 'Share Tech Mono', monospace !important;
+    font-size: 11px !important;
+    letter-spacing: 2px !important;
+    padding: 6px 0 !important;
+    width: 100% !important;
+    transition: all .15s !important;
+    margin: 0 !important;
+}
+.stButton > button:hover {
+    border-color: #00FF41 !important;
+    color: #00FF41 !important;
+    background: #0a1a0a !important;
+}
     background:transparent !important;border:1px solid #1a1a1a !important;
     color:#444 !important;border-radius:0 !important;
     font-family:'Share Tech Mono',monospace !important;
@@ -237,7 +254,13 @@ div[data-testid="stChatMessageContent"] { background:transparent !important;bord
 }
 .stButton > button:hover { border-color:#00FF41 !important;color:#00FF41 !important; }
 
-/* Text input (query + auth) */
+/* Submit button — slightly more prominent */
+div[data-testid="stForm"] .stButton > button {
+    border-color: #00FF41 !important;
+    color: #00FF41 !important;
+    letter-spacing: 3px !important;
+    font-size: 12px !important;
+}
 .stTextInput > div > div > input {
     background:#000 !important;border:0 !important;
     border-bottom:1px solid #00FF41 !important;border-radius:0 !important;
@@ -377,12 +400,12 @@ with col_left:
     )
 
 with col_right:
-    lc1, lc2, lc3 = st.columns(3)
+    lc1, lc2, lc3 = st.columns([1, 1, 1])
     with lc1:
         if st.button("中文", key="l_zh"):
             st.session_state.lang = "zh"; st.rerun()
     with lc2:
-        if st.button("ENG", key="l_en"):
+        if st.button("EN", key="l_en"):
             st.session_state.lang = "en"; st.rerun()
     with lc3:
         if st.button("粵語", key="l_yue"):
