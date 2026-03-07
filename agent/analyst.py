@@ -379,7 +379,7 @@ PERSONA: Senior desk analyst at an institutional crypto firm. Sharp, data-first,
         self.llm_available = False
         self.provider = None
 
-        # Priority 1: OpenRouter (free, no daily quota, auto-routes to best available model)
+        # Priority 1: OpenRouter — google/gemma-3-27b (reliable free model, always returns content)
         or_key = os.environ.get("OPENROUTER_API_KEY")
         if or_key and OpenAI:
             try:
@@ -388,7 +388,8 @@ PERSONA: Senior desk analyst at an institutional crypto firm. Sharp, data-first,
                     base_url="https://openrouter.ai/api/v1",
                     default_headers={"HTTP-Referer": "https://osl-research-ai.streamlit.app", "X-Title": "OSL Research AI"}
                 )
-                self.model = "openrouter/free"
+                self.model = "google/gemma-3-27b-it:free"
+                self.fallback_model = "google/gemma-3-12b-it:free"
                 self.llm_available = True
                 self.provider = "OPENROUTER"
             except Exception:
@@ -537,23 +538,40 @@ PERSONA: Senior desk analyst at an institutional crypto firm. Sharp, data-first,
         messages.append({"role": "user", "content": question})
 
         import time as _time
-        for attempt in range(2):
+        models_to_try = [self.model]
+        if hasattr(self, 'fallback_model') and self.fallback_model:
+            models_to_try.append(self.fallback_model)
+
+        for attempt, model in enumerate(models_to_try):
             try:
                 response = self.client.chat.completions.create(
-                    model=self.model,
+                    model=model,
                     messages=messages,
                     temperature=0.7,
                     max_tokens=500,
                 )
-                return response.choices[0].message.content
+                msg = response.choices[0].message
+                # Handle thinking models that return content=None
+                reply = msg.content
+                if not reply:
+                    reply = getattr(msg, 'reasoning_content', None)
+                if reply:
+                    return reply
+                # Content is None — try next model
+                continue
             except Exception as e:
                 err = str(e)
-                if ("rate_limit" in err.lower() or "429" in err) and attempt == 0:
-                    _time.sleep(5)
-                    continue
                 if "rate_limit" in err.lower() or "429" in err:
-                    return f"⚠️ {self.provider or 'LLM'} 配額暫時到限，稍後重試或等待配額重置。（免費層每日限制）"
+                    if attempt < len(models_to_try) - 1:
+                        _time.sleep(3)
+                        continue
+                    return f"⚠️ {self.provider or 'LLM'} 配額暫時到限，稍後重試。"
+                if "404" in err and attempt < len(models_to_try) - 1:
+                    continue  # try fallback model
                 import streamlit as st
-                st.warning(f"[{self.provider}] {err[:200]}", icon="⚠️")
+                st.warning(f"[{self.provider}/{model}] {err[:200]}", icon="⚠️")
                 from mcp_server.tools.signal import generate_signal
                 return rule_based_response(question, generate_signal("BTCUSDT"))
+        # All models failed
+        from mcp_server.tools.signal import generate_signal
+        return rule_based_response(question, generate_signal("BTCUSDT"))
