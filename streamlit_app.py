@@ -12,58 +12,229 @@ try:
 except:
     valid_codes = ["OSL2026", "RESEARCH01", "ADAM2026"]
 
+st.markdown(
+    """
+    <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');
+    
+    * {
+        font-family: 'Inter', sans-serif !important;
+    }
+    
+    body {
+        background: #0A0A0A;
+    }
+    
+    .stApp {
+        background: #0A0A0A;
+    }
+    
+    .osl-header {
+        background: #0A0A0A;
+        border-bottom: 1px solid #AAFF00;
+        padding: 16px 0 24px 0;
+        margin-bottom: 24px;
+    }
+    
+    .osl-logo {
+        font-size: 13px;
+        font-weight: 700;
+        color: #AAFF00;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+    }
+    
+    .osl-title {
+        font-size: 32px;
+        font-weight: 800;
+        color: #FFFFFF;
+        line-height: 1.1;
+        margin: 8px 0 4px 0;
+    }
+    
+    .osl-subtitle {
+        font-size: 14px;
+        color: #888888;
+        letter-spacing: 0.5px;
+    }
+    
+    .metric-card {
+        background: #1A1A1A;
+        border: 1px solid #2A2A2A;
+        border-radius: 8px;
+        padding: 16px;
+        text-align: center;
+    }
+    
+    .metric-label {
+        font-size: 11px;
+        color: #666666;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        margin-bottom: 6px;
+    }
+    
+    .metric-value {
+        font-size: 20px;
+        font-weight: 700;
+        color: #FFFFFF;
+    }
+    
+    .metric-value.positive {
+        color: #AAFF00;
+    }
+    
+    .metric-value.negative {
+        color: #FF4444;
+    }
+    
+    .quick-btn {
+        background: #1A1A1A;
+        border: 1px solid #2A2A2A;
+        color: #FFFFFF;
+        padding: 10px 16px;
+        border-radius: 6px;
+        font-size: 13px;
+        cursor: pointer;
+        transition: all 0.2s;
+        width: 100%;
+        text-align: left;
+    }
+    
+    .quick-btn:hover {
+        border-color: #AAFF00;
+        background: #1F2A0A;
+    }
+    
+    .user-message {
+        background: #1A1A1A;
+        border: 1px solid #2A2A2A;
+        border-radius: 8px;
+        padding: 12px 16px;
+        margin: 8px 0;
+    }
+    
+    .assistant-message {
+        background: #0F1F00;
+        border: 1px solid #AAFF00;
+        border-radius: 8px;
+        padding: 12px 16px;
+        margin: 8px 0;
+    }
+    
+    .auth-container {
+        max-width: 400px;
+        margin: 80px auto;
+        text-align: center;
+    }
+    
+    .auth-badge {
+        background: #0F2A00;
+        border: 1px solid #AAFF00;
+        color: #AAFF00;
+        padding: 4px 12px;
+        border-radius: 4px;
+        font-size: 11px;
+        letter-spacing: 1px;
+        display: inline-block;
+        text-transform: uppercase;
+    }
+    
+    .osl-footer {
+        border-top: 1px solid #1A1A1A;
+        padding-top: 16px;
+        margin-top: 32px;
+        text-align: center;
+        font-size: 11px;
+        color: #444444;
+    }
+    
+    .auth-title {
+        font-size: 32px;
+        font-weight: 800;
+        color: #FFFFFF;
+        line-height: 1.1;
+        margin: 8px 0 4px 0;
+    }
+    
+    .auth-subtitle {
+        font-size: 14px;
+        color: #888888;
+        letter-spacing: 0.5px;
+    }
+    
+    .auth-footer {
+        text-align: center;
+        color: #444444;
+        font-size: 12px;
+        margin-top: 32px;
+    }
+    
+    .stButton > button {
+        background: #1A1A1A;
+        border: 1px solid #2A2A2A;
+        color: #FFFFFF;
+        border-radius: 6px;
+        padding: 10px 16px;
+        transition: all 0.2s;
+    }
+    
+    .stButton > button:hover {
+        border-color: #AAFF00;
+        background: #1F2A0A;
+    }
+    
+    .stTextInput > div > div > input {
+        background: #1A1A1A;
+        border: 1px solid #2A2A2A;
+        color: #FFFFFF;
+    }
+    
+    .stTextInput > div > div > input:focus {
+        border-color: #AAFF00;
+    }
+    
+    div[data-testid="stChatMessage"] {
+        background: transparent;
+    }
+    
+    div[data-testid="stChatMessageContent"] {
+        background: #1A1A1A;
+        border: 1px solid #2A2A2A;
+        border-radius: 8px;
+    }
+    
+    div[data-testid="stChatMessage"][data-testid="user"] div[data-testid="stChatMessageContent"] {
+        background: #1A1A1A;
+        border: 1px solid #2A2A2A;
+    }
+    
+    div[data-testid="stChatMessage"][data-testid="assistant"] div[data-testid="stChatMessageContent"] {
+        background: #0F1F00;
+        border: 1px solid #AAFF00;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 if not st.session_state.authenticated:
     st.markdown(
         """
-        <style>
-        .auth-title {
-            font-size: 32px;
-            font-weight: 700;
-            text-align: center;
-            margin-bottom: 8px;
-        }
-        .auth-subtitle {
-            font-size: 16px;
-            color: #8899A6;
-            text-align: center;
-            margin-bottom: 32px;
-        }
-        .auth-divider {
-            text-align: center;
-            color: #2D3748;
-            margin: 24px 0;
-        }
-        .auth-footer {
-            text-align: center;
-            color: #66777F;
-            font-size: 12px;
-            margin-top: 32px;
-        }
-        </style>
+        <div class="auth-container">
+            <div class="auth-badge">OSL RESEARCH</div>
+            <h1 class="auth-title">Market Intelligence<br>for AI Systems</h1>
+            <p class="auth-subtitle">Restricted access. Authorized users only.</p>
+        </div>
         """,
         unsafe_allow_html=True,
     )
 
-    st.markdown(
-        '<div class="auth-title">📊 OSL Research AI</div>', unsafe_allow_html=True
-    )
-    st.markdown(
-        '<div class="auth-subtitle">市场智能 · 研究信号 · AI 驱动分析</div>',
-        unsafe_allow_html=True,
-    )
-    st.markdown('<div class="auth-divider">──────────────────────</div>')
-
-    st.markdown("**Access Code**")
-
     with st.form("auth_form"):
         code_input = st.text_input(
-            "Enter access code", type="password", label_visibility="collapsed"
+            "ACCESS CODE", type="password", placeholder="Enter your access code"
         )
-        submit_btn = st.form_submit_button("Submit")
-
-    st.markdown(
-        '<div class="auth-divider">──────────────────────</div>', unsafe_allow_html=True
-    )
+        submit_btn = st.form_submit_button("SUBMIT ACCESS CODE")
 
     if submit_btn:
         if code_input in valid_codes:
@@ -73,92 +244,33 @@ if not st.session_state.authenticated:
             st.error("Invalid access code. Contact your OSL Research representative.")
 
     st.markdown(
-        '<div class="auth-footer">This platform is restricted to invited users only.<br>Contact your OSL Research representative for access.</div>',
+        '<div class="auth-footer">Contact your OSL Research representative for access.</div>',
         unsafe_allow_html=True,
     )
     st.stop()
 
 st.markdown(
     """
-    <style>
-    .header-title {
-        font-size: 28px;
-        font-weight: 700;
-        margin-bottom: 4px;
-    }
-    .header-subtitle {
-        font-size: 14px;
-        color: #8899A6;
-        margin-bottom: 8px;
-    }
-    .header-demo {
-        font-size: 12px;
-        color: #66777F;
-        margin-bottom: 20px;
-    }
-    .footer {
-        text-align: center;
-        padding: 20px;
-        color: #66777F;
-        font-size: 12px;
-    }
-    .metric-container {
-        background: #1A1F2E;
-        border-radius: 8px;
-        padding: 12px 16px;
-        text-align: center;
-    }
-    .metric-label {
-        font-size: 11px;
-        color: #8899A6;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-    }
-    .metric-value {
-        font-size: 18px;
-        font-weight: 600;
-        color: #FFFFFF;
-        margin-top: 4px;
-    }
-    .quick-btn {
-        background: #1A1F2E;
-        border: 1px solid #2D3748;
-        border-radius: 8px;
-        padding: 10px 16px;
-        color: #E2E8F0;
-        cursor: pointer;
-        transition: all 0.2s;
-        font-size: 13px;
-        text-align: left;
-    }
-    .quick-btn:hover {
-        background: #2D3748;
-        border-color: #0066CC;
-    }
-    .auth-badge {
-        background: #1A4731;
-        color: #4ADE80;
-        padding: 4px 12px;
-        border-radius: 16px;
-        font-size: 12px;
-        display: inline-block;
-    }
-    </style>
+    <div class="osl-header">
+        <div class="osl-logo">OSL RESEARCH</div>
+        <div class="osl-title">OSL Research AI</div>
+        <div class="osl-subtitle">Market Intelligence · Research Signals · Risk Hooks</div>
+    </div>
     """,
     unsafe_allow_html=True,
 )
 
-st.markdown('<div class="auth-badge">✓ Authorized Access</div>', unsafe_allow_html=True)
-st.markdown('<div class="auth-badge">✓ Authorized Access</div>', unsafe_allow_html=True)
+st.markdown('<span class="auth-badge">✓ AUTHORIZED</span>', unsafe_allow_html=True)
+st.markdown("---")
 st.markdown(
-    '<div class="header-title">📊 OSL Research AI</div>', unsafe_allow_html=True
-)
-st.markdown(
-    '<div class="header-subtitle">Market Intelligence · Research Signals · AI-Powered Analysis</div>',
-    unsafe_allow_html=True,
-)
-st.markdown(
-    '<div class="header-demo">Powered by OSL Research Infrastructure | Demo</div>',
+    """
+    <style>
+    hr {
+        border-top: 1px solid #AAFF00;
+        margin: 8px 0 24px 0;
+    }
+    </style>
+    """,
     unsafe_allow_html=True,
 )
 
@@ -181,49 +293,65 @@ fg_class = fg.get("value_classification", "Neutral")
 funding_rate = derivs.get("funding_rate", 0) * 100
 mvrv = onchain.get("mvrv", "--")
 
+fg_color_class = (
+    "positive"
+    if fg_value != "--" and int(fg_value) >= 50
+    else "negative"
+    if fg_value != "--" and int(fg_value) <= 30
+    else ""
+)
+funding_color_class = "positive" if funding_rate <= 0 else "negative"
+mvrv_color_class = (
+    "positive"
+    if mvrv != "--" and float(mvrv) < 1
+    else "negative"
+    if mvrv != "--" and float(mvrv) > 3.5
+    else ""
+)
+
 col1, col2, col3, col4 = st.columns(4)
 with col1:
     st.markdown(
         f"""
-    <div class="metric-container">
-        <div class="metric-label">BTC Price</div>
-        <div class="metric-value">$67,420</div>
-    </div>
-    """,
+        <div class="metric-card">
+            <div class="metric-label">BTC Price</div>
+            <div class="metric-value">$67,420</div>
+        </div>
+        """,
         unsafe_allow_html=True,
     )
 with col2:
     st.markdown(
         f"""
-    <div class="metric-container">
-        <div class="metric-label">Fear & Greed</div>
-        <div class="metric-value">{fg_value}</div>
-    </div>
-    """,
+        <div class="metric-card">
+            <div class="metric-label">Fear & Greed</div>
+            <div class="metric-value {fg_color_class}">{fg_value}</div>
+        </div>
+        """,
         unsafe_allow_html=True,
     )
 with col3:
     st.markdown(
         f"""
-    <div class="metric-container">
-        <div class="metric-label">Funding Rate</div>
-        <div class="metric-value">{funding_rate:.3f}%</div>
-    </div>
-    """,
+        <div class="metric-card">
+            <div class="metric-label">Funding Rate</div>
+            <div class="metric-value {funding_color_class}">{funding_rate:.3f}%</div>
+        </div>
+        """,
         unsafe_allow_html=True,
     )
 with col4:
     st.markdown(
         f"""
-    <div class="metric-container">
-        <div class="metric-label">MVRV</div>
-        <div class="metric-value">{mvrv}</div>
-    </div>
-    """,
+        <div class="metric-card">
+            <div class="metric-label">MVRV</div>
+            <div class="metric-value {mvrv_color_class}">{mvrv}</div>
+        </div>
+        """,
         unsafe_allow_html=True,
     )
 
-st.markdown("---")
+st.markdown("")
 
 col_btn1, col_btn2, col_btn3 = st.columns(3)
 with col_btn1:
@@ -264,8 +392,8 @@ if prompt:
     st.session_state.messages.append({"role": "assistant", "content": response})
     st.rerun()
 
-st.markdown("---")
+st.markdown("")
 st.markdown(
-    '<div class="footer">OSL Research AI Infrastructure | Demo v1 | Not investment advice</div>',
+    '<div class="osl-footer">OSL Research AI | Demo v1 — Not for distribution</div>',
     unsafe_allow_html=True,
 )
