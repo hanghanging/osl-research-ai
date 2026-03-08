@@ -1,0 +1,121 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-primary: #080C12;
+  --bg-secondary: #0D1117;
+  --bg-tertiary: #141B24;
+  --border: #1E2A38;
+  --text-primary: #E8F0FE;
+  --text-secondary: #8B9BB4;
+  --accent-green: #00FF88;
+  --accent-red: #FF4D6D;
+  --accent-gold: #FFD700;
+  --accent-blue: #4D8FFF;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: 'Inter', sans-serif;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.font-mono {
+  font-family: 'Share Tech Mono', monospace;
+}
+
+.font-data {
+  font-family: 'JetBrains Mono', monospace;
+}
+
+@layer components {
+  .card {
+    @apply bg-bg-secondary border border-border rounded-lg p-4;
+  }
+  
+  .card-hover {
+    @apply card hover:border-accent-green/30 transition-colors duration-200;
+  }
+  
+  .btn-ghost {
+    @apply px-4 py-2 rounded-lg border border-transparent hover:border-accent-green/50 
+           hover:text-accent-green transition-all duration-200;
+  }
+  
+  .btn-primary {
+    @apply px-4 py-2 rounded-lg bg-accent-green/10 border border-accent-green/50 
+           text-accent-green hover:bg-accent-green/20 transition-all duration-200
+           hover:shadow-[0_0_20px_rgba(0,255,136,0.2)];
+  }
+  
+  .input-dark {
+    @apply bg-bg-tertiary border border-border rounded-lg px-4 py-2 
+           text-text-primary placeholder-text-secondary/50
+           focus:outline-none focus:border-accent-green/50 transition-colors;
+  }
+  
+  .number-positive {
+    @apply text-accent-green font-data;
+  }
+  
+  .number-negative {
+    @apply text-accent-red font-data;
+  }
+  
+  .number-large {
+    @apply text-3xl font-bold font-data;
+  }
+  
+  .nav-item {
+    @apply flex items-center gap-3 px-4 py-3 rounded-lg text-text-secondary
+           hover:bg-bg-tertiary hover:text-text-primary transition-all duration-200;
+  }
+  
+  .nav-item-active {
+    @apply nav-item bg-bg-tertiary text-accent-green border-l-2 border-accent-green;
+  }
+}
+
+@keyframes flash-green {
+  0%, 100% { background-color: transparent; }
+  50% { background-color: rgba(0, 255, 136, 0.15); }
+}
+
+.animate-flash-green {
+  animation: flash-green 0.5s ease-out;
+}
+
+@keyframes pulse-glow {
+  0%, 100% { box-shadow: 0 0 5px rgba(0, 255, 136, 0.3); }
+  50% { box-shadow: 0 0 20px rgba(0, 255, 136, 0.5); }
+}
+
+.animate-pulse-glow {
+  animation: pulse-glow 2s ease-in-out infinite;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-primary);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-secondary);
+}
