@@ -1,0 +1,81 @@
+export const PROMPTS = [
+  {
+    id: 1,
+    title: "BTC Market Setup",
+    category: "Market Analysis",
+    description: "Price action + key levels + recommendation",
+    example: "What's the current BTC setup?",
+  },
+  {
+    id: 2,
+    title: "Risk Environment Check",
+    category: "Risk",
+    description: "Multi-factor risk score",
+    example: "Check current risk environment",
+  },
+  {
+    id: 3,
+    title: "Funding Rate Analysis",
+    category: "Market Analysis",
+    description: "Perp market positioning",
+    example: "Analyze funding rates",
+  },
+  {
+    id: 4,
+    title: "On-Chain Intelligence",
+    category: "Research",
+    description: "MVRV + exchange flows",
+    example: "Show on-chain data",
+  },
+  {
+    id: 5,
+    title: "Macro Correlation",
+    category: "Macro",
+    description: "DXY + VIX + BTC analysis",
+    example: "How does macro affect BTC?",
+  },
+  {
+    id: 6,
+    title: "Trade Setup Framework",
+    category: "Trade Setup",
+    description: "Entry/stop/target with R:R",
+    example: "What's a good trade setup?",
+  },
+  {
+    id: 7,
+    title: "Portfolio Stress Test",
+    category: "Risk",
+    description: "Drawdown scenarios",
+    example: "Stress test my portfolio",
+  },
+  {
+    id: 8,
+    title: "Weekly Market Brief",
+    category: "Research",
+    description: "Automated weekly summary",
+    example: "Give me the weekly brief",
+  },
+  {
+    id: 9,
+    title: "Sentiment Analysis",
+    category: "Market Analysis",
+    description: "F&G + social + funding composite",
+    example: "What's market sentiment?",
+  },
+  {
+    id: 10,
+    title: "Altcoin Rotation",
+    category: "Macro",
+    description: "BTC dominance signals",
+    example: "Any altcoin rotation signals?",
+  },
+]
+
+export const DEFAULT_WATCHLIST = [
+  { symbol: "BTC", price: 82450, change24h: 2.34, change7d: 5.2, volume: 35000000000, marketCap: 1620000000000, signal: "BULLISH" as const },
+  { symbol: "ETH", price: 1850, change24h: 1.8, change7d: 4.1, volume: 18000000000, marketCap: 222000000000, signal: "BULLISH" as const },
+  { symbol: "SOL", price: 142, change24h: 3.2, change7d: 8.5, volume: 4500000000, marketCap: 62000000000, signal: "BULLISH" as const },
+  { symbol: "BNB", price: 618, change24h: -0.5, change7d: 1.2, volume: 2100000000, marketCap: 92000000000, signal: "NEUTRAL" as const },
+  { symbol: "MSTR", price: 1450, change24h: 5.1, change7d: 12.3, volume: 850000000, marketCap: 28000000000, signal: "BULLISH" as const },
+  { symbol: "COIN", price: 285, change24h: 2.1, change7d: 4.8, volume: 1200000000, marketCap: 11000000000, signal: "NEUTRAL" as const },
+]
